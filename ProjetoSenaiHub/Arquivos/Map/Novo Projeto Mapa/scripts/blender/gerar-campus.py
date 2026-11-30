@@ -249,6 +249,7 @@ def cortador(x0, z0, x1, z1, h0, h1, folga=0.02):
 
 
 rampas = [a for a in imp["areas"] if a["tipo"] == "rampa"]
+rampas_escada = [a for a in imp["areas"] if a["tipo"] == "rampa_escada"]
 for a in imp["areas"]:
     alt = P + a.get("altura_m", 0.0)
     if a["tipo"] == "circulacao":
@@ -257,6 +258,8 @@ for a in imp["areas"]:
         for r in rampas:
             xs, zs = [p[0] for p in r["poly"]], [p[1] for p in r["poly"]]
             cortes.append(cortador(min(xs), min(zs), max(xs), max(zs), P - 1, P + 1))
+        for re in rampas_escada:
+            cortes.append(cortador(re["x0"], re["z0"], re["x1"], re["z1"], -0.5, P + 1))
         if cortes:
             subtrai(ob, cortes)
     elif a["tipo"] == "estacionamento":
@@ -270,11 +273,17 @@ for a in imp["areas"]:
             subtrai(ob, cortes)
 
 for r in rampas:
+    # 30/11/2026: laje reta na cor do pátio, alinhada à escada A↔pátio
+    # (antes era piso inclinado a 8% com material mais escuro — criava “tampa” em cunha).
+    inclinacao = float(r.get("inclinacao", 0.0) or 0.0)
+    if inclinacao <= 0:
+        ob = prisma(r["nome"], [r["poly"]], P - 0.2, P, MAT_PATIO, col, {"tipo": "circulacao externa"})
+        continue
     xs, zs = [p[0] for p in r["poly"]], [p[1] for p in r["poly"]]
     x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
     eixo_z = (z1 - z0) >= (x1 - x0)
     comp = (z1 - z0) if eixo_z else (x1 - x0)
-    queda = comp * r.get("inclinacao", 0.08)
+    queda = comp * inclinacao
     lado = r.get("ladoAlto", "-z")
     bm = bmesh.new()
     vs = {}
@@ -298,7 +307,79 @@ for r in rampas:
     ob = bpy.data.objects.new(r["nome"], me)
     col.objects.link(ob)
     ob["tipo"] = "rampa"
-    ob["inclinacao"] = r.get("inclinacao", 0.08)
+    ob["inclinacao"] = inclinacao
+
+# Rampa ao lado da escada A↔pátio (bloco removido; paredes laterais sólidas)
+for re in rampas_escada:
+    x0, x1 = float(re["x0"]), float(re["x1"])
+    z0, z1 = float(re["z0"]), float(re["z1"])
+    y0, y1 = float(re.get("y0", 0.0)), float(re.get("y1", P))
+    x_topo = float(re.get("xTopo", x0 + (x1 - x0) * 0.5))
+
+    # y0 → y1 ao longo de x0 → x1 (permite descer: y0=pátio, y1=nível A)
+    def y_em(x):
+        if x <= x0:
+            return y0
+        if x >= x1:
+            return y1
+        return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+
+    bm = bmesh.new()
+    segs = 16
+    tops = []
+    bots = []
+    for i in range(segs + 1):
+        x = x0 + (x1 - x0) * (i / segs)
+        y = y_em(x)
+        y_bot = min(y0, y1) - 0.2
+        tops.append((bm.verts.new((*bpt(x, z0), y * S)), bm.verts.new((*bpt(x, z1), y * S))))
+        bots.append((bm.verts.new((*bpt(x, z0), y_bot * S)), bm.verts.new((*bpt(x, z1), y_bot * S))))
+    for i in range(segs):
+        t0a, t0b = tops[i]
+        t1a, t1b = tops[i + 1]
+        bm.faces.new([t0a, t1a, t1b, t0b])
+        b0a, b0b = bots[i]
+        b1a, b1b = bots[i + 1]
+        bm.faces.new([b0b, b1b, b1a, b0a])
+        bm.faces.new([t0a, b0a, b1a, t1a])
+        bm.faces.new([t0b, t1b, b1b, b0b])
+    bm.faces.new([tops[0][0], tops[0][1], bots[0][1], bots[0][0]])
+    bm.faces.new([tops[-1][0], bots[-1][0], bots[-1][1], tops[-1][1]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(re["nome"])
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(MAT_RAMPA)
+    ob = bpy.data.objects.new(re["nome"], me)
+    col.objects.link(ob)
+    ob["tipo"] = "rampa_escada"
+    # mureta só no lado externo (z0); não criar parede entre rampa e escada (z1)
+    poly = [[x0, z0 - 0.08], [x1, z0 - 0.08], [x1, z0], [x0, z0]]
+    y_mureta0 = min(y0, y1) - 0.2
+    y_mureta1 = max(y0, y1) + 0.8
+    prisma(f'{re["nome"]} — parede ext', [poly], y_mureta0, y_mureta1, MAT_PAREDE, col, {"tipo": "parede"})
+
+# Chão sob o campus (dois níveis: A baixo, resto no pátio)
+chao = imp.get("chao") or {}
+if chao:
+    baixo = chao.get("baixo")
+    alto = chao.get("alto")
+    if baixo:
+        x0, z0, x1, z1 = baixo["rect"]
+        prisma(baixo.get("nome", "Chão baixo A"), [rect_loop(x0, z0, x1, z1)],
+               float(baixo.get("y0", -0.2)), float(baixo.get("y1", 0.0)),
+               MAT_PATIO, col, {"tipo": "chao", "nivel": "baixo"})
+    if alto:
+        x0, z0, x1, z1 = alto["rect"]
+        furo = alto.get("furo")
+        ob = prisma(alto.get("nome", "Chão alto campus"), [rect_loop(x0, z0, x1, z1)],
+                    float(alto.get("y0", P - 0.2)), float(alto.get("y1", P)),
+                    MAT_PATIO, col, {"tipo": "chao", "nivel": "alto"})
+        if furo:
+            fx0, fz0, fx1, fz1 = furo
+            subtrai(ob, [cortador(fx0, fz0, fx1, fz1,
+                                  float(alto.get("y0", P - 0.2)) - 1,
+                                  float(alto.get("y1", P)) + 1, folga=0.0)])
 
 for e in imp.get("escadas", []):
     x0, z0, x1, z1 = e["rect"]

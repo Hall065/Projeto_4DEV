@@ -2,8 +2,8 @@
 
 > **Para o agente que abrir este arquivo num chat novo:** leia tudo antes de mexer em qualquer coisa.
 > Aqui está o que já foi feito (SENAI e casa, 19/10/2026) e como os dados se encaixam. Os modelos 3D com as
-> salas separadas **já são gerados no Blender** (§7); falta o usuário aprovar os renders antes de
-> substituir os GLB que o site usa.
+> salas separadas **já são gerados no Blender** (§7). Renders aprovados em 30/11/2026; a rampa A↔pátio
+> virou laje reta na cor do piso. Falta só trocar os GLB que o site usa (e carregar `Externo.glb`).
 
 ---
 
@@ -136,9 +136,9 @@ Se editar `salas-config.json`, rode o pipeline de novo e confira as imagens em `
    `juncao-N.png` mostra a área pintada como circulação.
 4. **Bloco B:** corredor central, "Atend." e jardim definidos à mão
    (`referencias/retorno-blocoB-corredor-jardim.png`).
-5. **Escala do A superior corrigida:** no modelo Sweet Home 3D o superior do A está ~35% maior. A planta foi
-   encaixada pela escala do térreo (21,98 px/m); por isso o encaixe com o GLB sai baixo (35%). **O GLB do A
-   superior está errado, não a planta.**
+5. **Escala do A superior:** no Sweet Home 3D o superior do A está ~35% maior; a planta usa a escala do
+   térreo (21,98 px/m), então o encaixe com o GLB antigo fica baixo (~35%) de propósito. **Confirmado
+   30/11/2026:** manter assim — é o que permite encaixar as escadas.
 6. **Implantação, desenhada à mão pelo usuário, sem planta, precisão de ~0,5 m**
    (`referencias/desenho-implantacao-E1-E2.png`, dados em `config → implantacao`, coordenadas do mundo em metros):
    - **E1**, estacionamento à direita do A: polígono (12.68,−60.16) (27.14,−60.16) (27.14,0.12) (7.38,0.12) (7.38,−23.03) (12.68,−23.03);
@@ -149,7 +149,7 @@ Se editar `salas-config.json`, rode o pipeline de novo e confira as imagens em `
    - **grades roxas** (1,8 m): topo do E1 (12.68,−60.16)→(27.14,−60.16) e lateral (12.68,−52.58)→(12.68,−23.03)→(7.38,−23.03);
    - **portão de pedestres** cinza: x 12.68, z −59.89…−52.58;
    - **borda do desnível do E2**, sem grade: (1.3,−65.48)→(27.14,−65.48);
-   - borda direita de E1/E2 em x = 27.14 = quina de trás do D térreo (simplificação; na realidade não alinha).
+   - borda direita de E1/E2: **corrigida** (usuário 30/11/2026; doc atualizado). Ver `_bordaDireita` no config.
    - **porta do D para o E2**: seta de (8.69,−97.6) para (8.69,−92.0).
 
 ---
@@ -254,7 +254,11 @@ Visual: paredes (30,38,51), divisas entre salas (96,108,124), sala = cor do tipo
 
 ### Suposições a confirmar com o usuário
 - Pátio, E1 e base da grade na altura de B/C/D (`alturaPatio_m` = 2,5); E2 = pátio + 1 m.
-- Rampa desce do lado do pátio (z menor) para o A, a 8%: cobre só ~1,2 m dos 2,5 m de desnível.
+- **Piso A↔pátio (30/11/2026):** a “tampa” do pátio ficou **reta** na cor do piso. Ao lado da Escada 1
+  (passarela) o bloco sólido foi aberto e entrou a **Rampa A ↔ pátio** (sobe com a escada até y=2,5 m em
+  x≈3,2 m e segue até x=6,7 m — linha azul), com paredes laterais sólidas.
+- **Chão sob o campus (30/11/2026):** laje contínua em dois níveis — **baixo (vermelho/A) em y=0** e
+  **alto (azul/pátio B·C·D) em y=2,5 m**, com furo do A no chão alto. Cobre os vãos (áreas verdes).
 - Térreo com paredes até o piso do superior (pé-direito duplo, 5,12 m), como nos GLB atuais; **sem telhado**
   (dá para ver as salas de cima). Portas são vãos de altura inteira (sem verga).
 - Escadas (log do `extrair-geometria.mjs`):
@@ -267,9 +271,8 @@ Visual: paredes (30,38,51), divisas entre salas (96,108,124), sala = cor do tipo
   - D lateral (11,3; −148): reta 2,5 → 7,62 m, 29 degraus = 7 do térreo + 13 do superior em sequência;
   - D meio (11,1; −118,5) e anexo de baixo (−2,9; −150,2): só o térreo desenha; D torre (29,6; −101,5): só o
     superior desenha. Todas 2,5 → 7,62 m (usuário), degraus redistribuídos no trecho desenhado;
-  - acessos A ↔ pátio: (−8,3; −57,2) reta 0 → 2,5 m subindo para +x; (1,6; −43,8) desenho em grade (sentido
-    incerto);
-  - B (−25,6; −92,1): reta 2,5 → 4,99 m (usuário não sabe; fica assim).
+  - acessos A ↔ pátio: (−8,3; −57,2) reta 0 → 2,5 m subindo para +x; (1,6; −43,8) **confirmado** 30/11/2026;
+  - B (−25,6; −92,1): reta 2,5 → 4,99 m — **aceito como está** 30/11/2026 (sem acesso físico ao local).
   Sem parede no meio da escada (usuário, 19/10/2026): mureta entre lances e linha do meio somem em todas as
   plantas do bloco dentro da área da escada (recuo de 10 cm das bordas; em U, mais 50 cm do lado da entrada).
   Só o lance que sai do chão é maciço; patamar e 2º lance são laje de 20 cm em degraus (maciços até o chão
@@ -281,11 +284,11 @@ Visual: paredes (30,38,51), divisas entre salas (96,108,124), sala = cor do tipo
   volta de cada escada, blocos em vermelho e vão em verde).
 
 ### Próximo
-- Usuário aprovar os renders; depois trocar os GLB em `frontend/public/models/campus/`. O `Externo.glb` não é
-  carregado pelo site: precisa entrar em `campusBlocks.ts` (ou ir junto de algum bloco).
+- Renders aprovados (30/11/2026). **Trocar os GLB** em `frontend/public/models/campus/` pelos de
+  `saida/blender/glb/` (inclui `Externo.glb` corrigido: laje reta). O `Externo.glb` ainda não é carregado
+  pelo site: precisa entrar em `campusBlocks.ts` (ou ir junto de algum bloco).
 - Conferir no viewer do site: marcadores/pontos fixos no Bloco D podem estar no referencial antigo (D girado).
-- Opcional: texturas (piso cerâmico, cimento nas oficinas, azulejo nos sanitários), telhado opcional,
-  confirmar com o usuário as escadas marcadas `[a confirmar]`.
+- Opcional: texturas (piso cerâmico, cimento nas oficinas, azulejo nos sanitários), telhado opcional.
 
 ---
 
@@ -295,7 +298,8 @@ Visual: paredes (30,38,51), divisas entre salas (96,108,124), sala = cor do tipo
 - **Desnível do Bloco A:** real. O A fica 2,5 m abaixo dos outros; há 2 escadas e 1 rampa de acesso.
 - **E2:** 1 m acima do pátio (circulação externa).
 - **Rampa perto do A:** inclinação desconhecida, "bem pouca". Usar inclinação suave (≤ 8%) ao longo do lado maior.
-- **A superior:** gerar só pelas plantas (não corrigir no Sweet Home 3D).
+- **A superior:** gerar só pelas plantas (não corrigir no Sweet Home 3D). **30/11/2026:** encaixe ~35%
+  com o GLB antigo fica de propósito — necessário para as escadas.
 - **Nomes incertos** (os mapas de risco têm menos de 6 meses e são considerados atuais):
   - **OPP** = sala dos professores (fora de aula); todas viram "Sala OPP", tipo `adm` (B, C inferior, C superior
     e a sala ilegível do D superior);
@@ -305,10 +309,10 @@ Visual: paredes (30,38,51), divisas entre salas (96,108,124), sala = cor do tipo
   - D superior: "Dep. Prod. Químicos" confirmado (salinha sob a escada);
   - GLP do A térreo (em frente às Bombas, gás): desconsiderado.
 - **Grades e portão:** 1,8 m (`altura_m` nas linhas da implantação).
-- **Borda direita de E1/E2:** na realidade não alinha com a quina do D, mas foi **simplificada** para x = 27,14
-  (quina de trás do D térreo), e a grade do topo do E1 vai até ela.
+- **Borda direita de E1/E2:** **corrigida** (usuário 30/11/2026; documento estava desatualizado).
+- **Escada do Bloco B:** aceita como gerada automaticamente (30/11/2026; sem checagem física no local).
 
-Dúvidas de dados encerradas; as suposições do 3D estão em §7.
+Dúvidas de dados encerradas (atualização 30/11/2026).
 
 ---
 

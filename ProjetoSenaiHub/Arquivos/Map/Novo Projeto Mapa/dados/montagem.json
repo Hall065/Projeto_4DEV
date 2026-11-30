@@ -522,8 +522,8 @@
    {
     "tipo": "rampa",
     "nome": "Rampa",
-    "detalhe": "piso inclinado que acerta o desnível; pouca inclinação (≤ 8%)",
-    "inclinacao": 0.08,
+    "detalhe": "laje reta na cor do pátio, alinhada à escada A↔pátio (aprovado 30/11/2026; antes inclinava 8% e ficava em cunha)",
+    "inclinacao": 0,
     "ladoAlto": "-z",
     "poly": [
      [
@@ -600,7 +600,7 @@
     ]
    }
   ],
-  "_bordaDireita": "x = 27.14 = quina de trás do Bloco D térreo. Na realidade E1/E2 não alinham com a quina; simplificação combinada com o usuário.",
+  "_bordaDireita": "corrigida (usuário 30/11/2026; doc estava desatualizado). Valores atuais da borda direita E1/E2 no poly/linhas.",
   "linhas": [
    {
     "tipo": "grade",
