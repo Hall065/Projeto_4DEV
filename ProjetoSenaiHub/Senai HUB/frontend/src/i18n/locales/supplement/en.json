@@ -804,6 +804,7 @@
       "maximizeTitle": "Maximize map",
       "maximize": "Maximize",
       "fullscreenTitle": "SENAI campus map",
+      "fullscreenHint": "Esc to exit · drag to navigate",
       "view3d": "3D view",
       "view2d": "2D view (3D models unavailable)",
       "enable3d": "3D view",
@@ -821,7 +822,10 @@
       "resetViewTitle": "Restore campus view",
       "campus": "Campus",
       "hintMarkers": "Drag to navigate · Click marker or block",
-      "hintBlocks": "Drag to rotate · Scroll to zoom · Click block"
+      "hintBlocks": "Drag to rotate · Scroll to zoom · Click block",
+      "floorPicker": "Floor · {{block}}",
+      "floorGround": "Ground floor",
+      "floorLevel": "Floor {{level}}"
     },
     "ticketsPanel": {
       "selectedKind": "{{kind}} selected",
@@ -864,10 +868,18 @@
       "roles": {
         "aluno": "Student",
         "professor": "Teacher",
-        "funcionario": "Staff member"
+        "funcionario": "Staff member",
+        "aula": "Lesson"
       },
       "simulatedLocation": "Simulated location",
       "clickMarkerHint": "Click a marker or block for details"
+    },
+    "roomPreview": {
+      "title": "Room preview",
+      "pickBlock": "Select a block to preview it on the map.",
+      "blockOnly": "Block selected",
+      "groundFloor": "Ground floor",
+      "level": "Level {{level}}"
     }
   },
   "toastUi": {

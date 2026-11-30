@@ -24,18 +24,46 @@ import { CampusMapSlot } from '../../contexts/CampusMapHostContext'
 import { usePublicConfig } from '../../hooks/usePublicConfig'
 import { usePermissions } from '../../hooks/usePermissions'
 import { connectService } from '../../services/connectService'
+import type { CampusBlockId } from '../../constants/campusBlocks'
 import { buildCampusPeopleSimulation } from '../../utils/campusPeopleSimulation'
+import { loadCampusRoomsCatalog } from '../../utils/campusRoomsCatalog'
+import { formatLocalDate } from '../../utils/localDate'
 import { parseApiError } from '../../utils/parseApiError'
 import type { CampusPersonLocation } from '../../types/campusPeople'
 import type {
   ConnectClass,
   ConnectCourse,
+  ConnectLessonSchedule,
   ConnectStudentLocation,
   ConnectTeacher,
   PaginatedMeta,
 } from '../../types/connect'
 
 type LocationTab = 'cursos' | 'alunos' | 'professores' | 'turmas'
+
+function lessonsToPins(lessons: ConnectLessonSchedule[]): CampusPersonLocation[] {
+  const pins: CampusPersonLocation[] = []
+  for (const lesson of lessons) {
+    if (!lesson.campus_room_id || lesson.status === 'cancelled') continue
+    const blockId = (lesson.campus_block_id || lesson.campus_room_id.split('-')[0] || '') as CampusBlockId
+    if (!['A', 'B', 'C', 'D'].includes(blockId)) continue
+    pins.push({
+      id: `lesson-${lesson.id}`,
+      name: lesson.subject || 'Aula',
+      role: 'aula',
+      blockId,
+      room: lesson.campus_room_label || lesson.campus_room_id,
+      detail: [
+        lesson.class?.name,
+        `${lesson.start_time}–${lesson.end_time}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      position: lesson.campus_room_position ?? undefined,
+    })
+  }
+  return pins
+}
 
 export function LocationPage() {
   const { t } = useTranslation()
@@ -56,8 +84,10 @@ export function LocationPage() {
   const [viewStudentId, setViewStudentId] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [mapPeople, setMapPeople] = useState<CampusPersonLocation[]>([])
+  const [lessonPins, setLessonPins] = useState<CampusPersonLocation[]>([])
   const [mapPeopleLoading, setMapPeopleLoading] = useState(true)
   const [mapLoadError, setMapLoadError] = useState<string | null>(null)
+  const [mapDate, setMapDate] = useState(() => formatLocalDate(new Date()))
 
   const canViewCourses = canAny('connect.courses.view', 'connect.courses.manage')
   const canViewStudents = canAny('connect.students.view', 'connect.students.manage')
@@ -95,37 +125,56 @@ export function LocationPage() {
     setMapPeopleLoading(true)
     setMapLoadError(null)
     const simulation = mapConfig?.campus_map_simulation !== false
+    let cancelled = false
 
-    if (!simulation) {
-      connectService
-        .getCampusPeople()
-        .then(setMapPeople)
-        .catch((err) => {
-          setMapPeople([])
-          setMapLoadError(parseApiError(err, t('common.error')))
-        })
-        .finally(() => setMapPeopleLoading(false))
-      return
-    }
+    const load = async () => {
+      try {
+        await loadCampusRoomsCatalog()
 
-    Promise.all([
-      canViewStudents
-        ? connectService.getLocations({ page: 1, per_page: 100, status: 'inside' })
-        : Promise.resolve({ data: [] as ConnectStudentLocation[] }),
-      canViewTeachers
-        ? connectService.getTeachers({ page: 1, per_page: 100 })
-        : Promise.resolve({ data: [] as ConnectTeacher[] }),
-    ])
-      .then(([locationsRes, teachersRes]) => {
+        const lessonsPromise = connectService
+          .getCalendar({ from: mapDate, to: mapDate })
+          .catch(() => [] as ConnectLessonSchedule[])
+
+        if (!simulation) {
+          const [people, lessons] = await Promise.all([connectService.getCampusPeople(), lessonsPromise])
+          if (cancelled) return
+          setMapPeople(people)
+          setLessonPins(lessonsToPins(lessons))
+          return
+        }
+
+        const [locationsRes, teachersRes, lessons] = await Promise.all([
+          canViewStudents
+            ? connectService.getLocations({ page: 1, per_page: 100, status: 'inside' })
+            : Promise.resolve({ data: [] as ConnectStudentLocation[] }),
+          canViewTeachers
+            ? connectService.getTeachers({ page: 1, per_page: 100 })
+            : Promise.resolve({ data: [] as ConnectTeacher[] }),
+          lessonsPromise,
+        ])
+        if (cancelled) return
         setMapPeople(
           buildCampusPeopleSimulation(
             locationsRes.data as ConnectStudentLocation[],
             teachersRes.data as ConnectTeacher[],
           ),
         )
-      })
-      .finally(() => setMapPeopleLoading(false))
-  }, [canViewStudents, canViewTeachers, mapConfig?.campus_map_simulation, t])
+        setLessonPins(lessonsToPins(lessons))
+      } catch (err) {
+        if (cancelled) return
+        setMapPeople([])
+        setLessonPins([])
+        setMapLoadError(parseApiError(err, t('common.error')))
+      } finally {
+        if (!cancelled) setMapPeopleLoading(false)
+      }
+    }
+
+    void load()
+    return () => {
+      cancelled = true
+    }
+  }, [canViewStudents, canViewTeachers, mapConfig?.campus_map_simulation, mapDate, t])
 
   useEffect(() => {
     setLoading(true)
@@ -173,7 +222,12 @@ export function LocationPage() {
     setShowFilters(false)
   }
 
-  const campusPeople = mapPeople
+  const campusPeople = useMemo(() => {
+    if (lessonPins.length === 0) return mapPeople
+    // Prefer real lesson pins for the selected day; keep people without overlapping ids.
+    const lessonIds = new Set(lessonPins.map((pin) => pin.id))
+    return [...lessonPins, ...mapPeople.filter((person) => !lessonIds.has(person.id))]
+  }, [lessonPins, mapPeople])
   const highlightedPersonId = selected ? `student-${selected.connect_student_id}` : null
 
   return (
@@ -186,14 +240,26 @@ export function LocationPage() {
       {mapConfig?.campus_map_simulation !== false && <MapSimulationBadge className="mb-4" />}
 
       <ConnectCard className="mb-4 overflow-hidden p-4 sm:p-6">
-        <div className="mb-4 flex items-center gap-2">
-          <MapPin className="h-4 w-4 shrink-0 text-hub-red" />
-          <div>
-            <h2 className="font-semibold text-hub-navy">{t('connect.location.map.title')}</h2>
-            <p className="text-sm text-hub-text-muted">
-              {t('connect.location.map.simulated')}
-            </p>
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex items-center gap-2">
+            <MapPin className="h-4 w-4 shrink-0 text-hub-red" />
+            <div>
+              <h2 className="font-semibold text-hub-navy">{t('connect.location.map.title')}</h2>
+              <p className="text-sm text-hub-text-muted">
+                {lessonPins.length > 0
+                  ? `${lessonPins.length} aula(s) com sala em ${mapDate}`
+                  : t('connect.location.map.simulated')}
+              </p>
+            </div>
           </div>
+          <FormField label={t('connect.calendar.form.date')}>
+            <input
+              type="date"
+              className={selectClass}
+              value={mapDate}
+              onChange={(e) => setMapDate(e.target.value)}
+            />
+          </FormField>
         </div>
         <div className="relative min-h-[400px]">
           {mapLoadError ? (

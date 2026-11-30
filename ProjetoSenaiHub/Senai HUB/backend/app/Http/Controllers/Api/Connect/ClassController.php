@@ -8,6 +8,7 @@ use App\Models\Connect\ConnectActivity;
 use App\Models\Connect\ConnectClass;
 use App\Services\Connect\ConnectEnrollmentService;
 use App\Services\Connect\ConnectScheduleService;
+use App\Support\CampusRooms;
 use App\Support\ConnectForm;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -65,6 +66,7 @@ class ClassController extends Controller
             'weekly_patterns.*.end_time' => ['required_with:weekly_patterns', 'date_format:H:i'],
             'weekly_patterns.*.lessons_count' => ['nullable', 'integer', 'min:1', 'max:5'],
             'weekly_patterns.*.subject' => ['nullable', 'string', 'max:255'],
+            'weekly_patterns.*.campus_room_id' => CampusRooms::validationRule(),
             'generate_schedule' => ['nullable', 'boolean'],
             'replace_future' => ['nullable', 'boolean'],
             'capacity' => ['nullable', 'integer', 'min:1', 'max:200'],
@@ -138,6 +140,7 @@ class ClassController extends Controller
             'weekly_patterns.*.end_time' => ['required_with:weekly_patterns', 'date_format:H:i'],
             'weekly_patterns.*.lessons_count' => ['nullable', 'integer', 'min:1', 'max:5'],
             'weekly_patterns.*.subject' => ['nullable', 'string', 'max:255'],
+            'weekly_patterns.*.campus_room_id' => CampusRooms::validationRule(),
             'generate_schedule' => ['nullable', 'boolean'],
             'replace_future' => ['nullable', 'boolean'],
             'capacity' => ['nullable', 'integer', 'min:1', 'max:200'],

@@ -26,37 +26,14 @@ return [
 
     /*
     | Metadados dos blocos do campus (fonte única para mapa 3D e APIs públicas).
-    | position: centro aproximado do bloco no modelo GLB (eixos X/Y/Z do Three.js).
+    | Gerados a partir de salas-geo.json — regenerar com:
+    |   node frontend/scripts/generate-campus-rooms.mjs
     */
-    'campus_blocks' => [
-        ['id' => 'A', 'name' => 'Bloco A', 'position' => ['x' => -28.5, 'y' => 0, 'z' => -18.2]],
-        ['id' => 'B', 'name' => 'Bloco B', 'position' => ['x' => -9.4, 'y' => 0, 'z' => -18.2]],
-        ['id' => 'C', 'name' => 'Bloco C', 'position' => ['x' => 9.8, 'y' => 0, 'z' => -18.2]],
-        ['id' => 'D', 'name' => 'Bloco D', 'position' => ['x' => 28.6, 'y' => 0, 'z' => -18.2]],
-    ],
+    'campus_blocks' => require __DIR__.'/campus_blocks.generated.php',
 
     /*
-    | Coordenadas 3D por sala (bloco + identificador da sala).
-    | Usadas pelo mapa quando CAMPUS_MAP_SIMULATION=false.
+    | Catálogo de salas (id estável A-0-11, centróide em dm).
+    | Regenerar com o mesmo script do frontend.
     */
-    'campus_rooms' => [
-        ['block_id' => 'A', 'room' => '101', 'position' => ['x' => -31.2, 'y' => 2.4, 'z' => -14.8]],
-        ['block_id' => 'A', 'room' => '102', 'position' => ['x' => -27.8, 'y' => 2.4, 'z' => -16.1]],
-        ['block_id' => 'A', 'room' => '201', 'position' => ['x' => -29.5, 'y' => 5.8, 'z' => -20.4]],
-        ['block_id' => 'A', 'room' => '203', 'position' => ['x' => -26.1, 'y' => 5.8, 'z' => -17.9]],
-        ['block_id' => 'A', 'room' => 'Sala 15', 'position' => ['x' => -30.4, 'y' => 8.2, 'z' => -15.6]],
-        ['block_id' => 'A', 'room' => 'Patrimonio', 'position' => ['x' => -25.6, 'y' => 2.1, 'z' => -19.8]],
-        ['block_id' => 'B', 'room' => '101', 'position' => ['x' => -12.1, 'y' => 2.4, 'z' => -15.2]],
-        ['block_id' => 'B', 'room' => '102', 'position' => ['x' => -8.7, 'y' => 2.4, 'z' => -16.8]],
-        ['block_id' => 'B', 'room' => '203', 'position' => ['x' => -10.3, 'y' => 5.8, 'z' => -20.1]],
-        ['block_id' => 'B', 'room' => 'Recepcao', 'position' => ['x' => -7.2, 'y' => 2.0, 'z' => -14.4]],
-        ['block_id' => 'B', 'room' => 'Biblioteca', 'position' => ['x' => -11.8, 'y' => 3.6, 'z' => -21.3]],
-        ['block_id' => 'C', 'room' => 'Lab. 1', 'position' => ['x' => 7.4, 'y' => 2.6, 'z' => -15.9]],
-        ['block_id' => 'C', 'room' => 'Lab. 2', 'position' => ['x' => 11.2, 'y' => 2.6, 'z' => -17.4]],
-        ['block_id' => 'C', 'room' => 'Lab. Informatica', 'position' => ['x' => 9.1, 'y' => 2.6, 'z' => -20.6]],
-        ['block_id' => 'C', 'room' => '201', 'position' => ['x' => 8.3, 'y' => 5.8, 'z' => -14.1]],
-        ['block_id' => 'D', 'room' => 'Oficina', 'position' => ['x' => 25.8, 'y' => 2.2, 'z' => -16.7]],
-        ['block_id' => 'D', 'room' => 'Coordenacao', 'position' => ['x' => 30.1, 'y' => 3.4, 'z' => -14.2]],
-        ['block_id' => 'D', 'room' => 'Sala 15', 'position' => ['x' => 27.4, 'y' => 5.8, 'z' => -19.5]],
-    ],
+    'campus_rooms' => require __DIR__.'/campus_rooms.generated.php',
 ];

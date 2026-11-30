@@ -9,6 +9,7 @@ use App\Models\Connect\ConnectClass;
 use App\Models\Connect\ConnectLessonSchedule;
 use App\Services\Connect\ConnectAttendanceService;
 use App\Services\Connect\ConnectScheduleService;
+use App\Support\CampusRooms;
 use App\Support\UserAccessScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,7 +36,8 @@ class CalendarController extends Controller
         $query = ConnectLessonSchedule::query()
             ->with(['connectClass.course', 'teacher.hubPerson', 'attendanceSession'])
             ->whereIn('connect_class_id', $allowedClassIds)
-            ->whereBetween('scheduled_date', [$validated['from'], $validated['to']])
+            ->whereDate('scheduled_date', '>=', $validated['from'])
+            ->whereDate('scheduled_date', '<=', $validated['to'])
             ->where('status', '!=', 'cancelled')
             ->orderBy('scheduled_date')
             ->orderBy('start_time');
@@ -66,6 +68,7 @@ class CalendarController extends Controller
             'subject' => ['nullable', 'string', 'max:255'],
             'lessons_count' => ['nullable', 'integer', 'min:1', 'max:5'],
             'notes' => ['nullable', 'string'],
+            'campus_room_id' => CampusRooms::validationRule(),
         ]);
 
         $class = UserAccessScope::connectClassQuery($request->user())
@@ -98,6 +101,7 @@ class CalendarController extends Controller
             'lessons_count' => ['nullable', 'integer', 'min:1', 'max:5'],
             'status' => ['nullable', Rule::in(['scheduled', 'cancelled', 'completed'])],
             'notes' => ['nullable', 'string'],
+            'campus_room_id' => CampusRooms::validationRule(),
         ]);
 
         $previousStatus = $connectLessonSchedule->status;
@@ -167,6 +171,7 @@ class CalendarController extends Controller
             'patterns.*.end_time' => ['required', 'date_format:H:i'],
             'patterns.*.lessons_count' => ['nullable', 'integer', 'min:1', 'max:5'],
             'patterns.*.subject' => ['nullable', 'string', 'max:255'],
+            'patterns.*.campus_room_id' => CampusRooms::validationRule(),
             'generate' => ['nullable', 'boolean'],
             'replace_future' => ['nullable', 'boolean'],
         ]);

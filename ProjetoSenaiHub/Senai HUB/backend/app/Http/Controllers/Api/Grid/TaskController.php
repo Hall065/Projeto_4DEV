@@ -7,6 +7,7 @@ use App\Http\Resources\Grid\GridTaskResource;
 use App\Models\Grid\GridInventoryItem;
 use App\Models\Grid\GridTask;
 use App\Services\Grid\GridWorkflowService;
+use App\Support\CampusRooms;
 use App\Support\GridCode;
 use App\Support\GridForm;
 use App\Support\GridParticipantSync;
@@ -64,6 +65,7 @@ class TaskController extends Controller
             'description' => ['nullable', 'string'],
             'room' => ['nullable', 'string', 'max:100'],
             'block' => ['nullable', 'string', 'max:10'],
+            'campus_room_id' => CampusRooms::validationRule(),
             'assignee' => ['nullable', 'string', 'max:255'],
             'items' => ['nullable', 'array'],
             'items.*' => ['string', 'max:255'],
@@ -75,6 +77,7 @@ class TaskController extends Controller
             'column' => ['nullable', Rule::in(['a_fazer', 'em_andamento', 'concluidas'])],
             'opened_at' => ['nullable', 'date'],
         ]);
+        $validated = CampusRooms::applyToPayload($validated);
 
         $inventoryItems = $this->normalizeInventoryItems($validated['inventory_items'] ?? []);
         $column = $validated['column'] ?? 'a_fazer';
@@ -137,6 +140,7 @@ class TaskController extends Controller
             'description' => ['nullable', 'string'],
             'room' => ['nullable', 'string', 'max:100'],
             'block' => ['nullable', 'string', 'max:10'],
+            'campus_room_id' => CampusRooms::validationRule(),
             'assignee' => ['nullable', 'string', 'max:255'],
             'items' => ['nullable', 'array'],
             'items.*' => ['string', 'max:255'],
@@ -151,6 +155,7 @@ class TaskController extends Controller
             'fixed_description' => ['nullable', 'string'],
             'considerations' => ['nullable', 'string'],
         ]);
+        $validated = CampusRooms::applyToPayload($validated);
 
         $previousColumn = $task->column;
         $previousAssignee = $task->assignee;

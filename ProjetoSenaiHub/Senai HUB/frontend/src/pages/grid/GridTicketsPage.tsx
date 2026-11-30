@@ -36,6 +36,8 @@ import { applyTicketStatus, GridTicketKanbanCard } from '../../components/grid/G
 import { useAuth } from '../../contexts/AuthContext'
 import { GridTicketAttachmentsPanel, uploadPendingTicketAttachments } from '../../components/grid/GridTicketAttachmentsPanel'
 import { GridTicketCard } from '../../components/grid/GridTicketCard'
+import { CampusRoomPicker, campusRoomPickerFromLegacy } from '../../components/map/CampusRoomPicker'
+import { CAMPUS_BLOCKS } from '../../constants/campusBlocks'
 import { gridService } from '../../services/gridService'
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus'
 import { useConfirmAction } from '../../hooks/useConfirmAction'
@@ -66,6 +68,7 @@ const emptyForm = {
   summary: '',
   room: '',
   block: '',
+  campus_room_id: '',
   priority: 'media' as GridPriority,
   status: 'aberto' as GridTicketStatus,
   assignee: '',
@@ -221,6 +224,7 @@ export function GridTicketsPage() {
       summary: ticket.summary,
       room: ticket.room,
       block: ticket.block,
+      campus_room_id: ticket.campus_room_id ?? '',
       priority: ticket.priority,
       status: ticket.status,
       assignee: ticket.assignee,
@@ -250,6 +254,7 @@ export function GridTicketsPage() {
         summary: form.summary.trim(),
         room: form.room.trim(),
         block: form.block.trim(),
+        campus_room_id: form.campus_room_id || null,
         priority: form.priority,
         status: form.status,
         assignee: form.assignee.trim() || undefined,
@@ -459,9 +464,9 @@ export function GridTicketsPage() {
           <FormField label={t('grid.tickets.filters.block')}>
             <select className={selectClass} value={block} onChange={(e) => { setPage(1); setBlock(e.target.value) }}>
               <option value="">{t('grid.tickets.filters.all')}</option>
-              <option value="A">A</option>
-              <option value="B">B</option>
-              <option value="C">C</option>
+              {CAMPUS_BLOCKS.map((entry) => (
+                <option key={entry.id} value={entry.id}>{entry.id}</option>
+              ))}
             </select>
           </FormField>
           <FormField label={t('grid.tickets.filters.priority')}>
@@ -643,17 +648,19 @@ export function GridTicketsPage() {
               <textarea className={`${inputClass} min-h-[80px] py-2`} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} />
             </FormField>
           </div>
-          <FormField label={t('grid.control.form.room')}>
-            <input className={inputClass} value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} />
-          </FormField>
-          <FormField label={t('grid.control.form.block')}>
-            <select className={selectClass} value={form.block} onChange={(e) => setForm({ ...form, block: e.target.value })}>
-              <option value="">—</option>
-              <option value="A">A</option>
-              <option value="B">B</option>
-              <option value="C">C</option>
-            </select>
-          </FormField>
+          <CampusRoomPicker
+            value={campusRoomPickerFromLegacy(form.block, form.room, form.campus_room_id)}
+            onChange={(next) =>
+              setForm({
+                ...form,
+                campus_room_id: next.campusRoomId,
+                block: next.block,
+                room: next.room,
+              })
+            }
+            blockLabel={t('grid.control.form.block')}
+            roomLabel={t('grid.control.form.room')}
+          />
           <FormField label={t('grid.control.form.priority')}>
             <select className={selectClass} value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value as typeof form.priority })}>
               <option value="alta">{t('grid.tasks.form.priorityHigh')}</option>

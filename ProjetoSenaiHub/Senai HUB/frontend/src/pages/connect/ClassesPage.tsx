@@ -22,6 +22,7 @@ import {
   selectClass,
   StatusBadge,
 } from '../../components/connect/ConnectShared'
+import { CampusRoomPicker, campusRoomPickerFromLegacy } from '../../components/map/CampusRoomPicker'
 import { connectService } from '../../services/connectService'
 import type {
   ConnectClass,
@@ -78,6 +79,7 @@ export function ClassesPage() {
     end_time: '22:00',
     lessons_count: 4,
     subject: t('connect.classes.defaultSubject'),
+    campus_room_id: null,
   })
 
   const defaultPatternsForShift = (shift: string) =>
@@ -405,60 +407,83 @@ export function ClassesPage() {
         <FormField label={t('connect.classes.weekly.title')}>
           <div className="space-y-3">
             {weeklyPatterns.map((pattern, index) => (
-              <div key={index} className="grid gap-2 rounded-lg border border-hub-border/60 p-3 sm:grid-cols-5">
-                <select
-                  className={selectClass}
-                  value={pattern.day_of_week}
-                  onChange={(e) => {
-                    const next = [...weeklyPatterns]
-                    next[index] = { ...pattern, day_of_week: Number(e.target.value) }
-                    setWeeklyPatterns(next)
-                  }}
-                >
-                  {DAY_VALUES.map((value) => (
-                    <option key={value} value={value}>
-                      {t(`connect.days.${value}`)}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="time"
-                  className={inputClass}
-                  value={pattern.start_time}
-                  onChange={(e) => {
-                    const next = [...weeklyPatterns]
-                    next[index] = { ...pattern, start_time: e.target.value }
-                    setWeeklyPatterns(next)
-                  }}
-                />
-                <input
-                  type="time"
-                  className={inputClass}
-                  value={pattern.end_time}
-                  onChange={(e) => {
-                    const next = [...weeklyPatterns]
-                    next[index] = { ...pattern, end_time: e.target.value }
-                    setWeeklyPatterns(next)
-                  }}
-                />
-                <select
-                  className={selectClass}
-                  value={pattern.lessons_count}
-                  onChange={(e) => {
-                    const next = [...weeklyPatterns]
-                    next[index] = { ...pattern, lessons_count: Number(e.target.value) }
-                    setWeeklyPatterns(next)
-                  }}
-                >
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {t('connect.classes.weekly.lessons', { count: n })}
-                    </option>
-                  ))}
-                </select>
-                <OutlineButton type="button" onClick={() => setWeeklyPatterns(weeklyPatterns.filter((_, i) => i !== index))}>
-                  {t('connect.classes.weekly.remove')}
-                </OutlineButton>
+              <div key={index} className="space-y-2 rounded-lg border border-hub-border/60 p-3">
+                <div className="grid gap-2 sm:grid-cols-5">
+                  <select
+                    className={selectClass}
+                    value={pattern.day_of_week}
+                    onChange={(e) => {
+                      const next = [...weeklyPatterns]
+                      next[index] = { ...pattern, day_of_week: Number(e.target.value) }
+                      setWeeklyPatterns(next)
+                    }}
+                  >
+                    {DAY_VALUES.map((value) => (
+                      <option key={value} value={value}>
+                        {t(`connect.days.${value}`)}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="time"
+                    className={inputClass}
+                    value={pattern.start_time}
+                    onChange={(e) => {
+                      const next = [...weeklyPatterns]
+                      next[index] = { ...pattern, start_time: e.target.value }
+                      setWeeklyPatterns(next)
+                    }}
+                  />
+                  <input
+                    type="time"
+                    className={inputClass}
+                    value={pattern.end_time}
+                    onChange={(e) => {
+                      const next = [...weeklyPatterns]
+                      next[index] = { ...pattern, end_time: e.target.value }
+                      setWeeklyPatterns(next)
+                    }}
+                  />
+                  <select
+                    className={selectClass}
+                    value={pattern.lessons_count}
+                    onChange={(e) => {
+                      const next = [...weeklyPatterns]
+                      next[index] = { ...pattern, lessons_count: Number(e.target.value) }
+                      setWeeklyPatterns(next)
+                    }}
+                  >
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>
+                        {t('connect.classes.weekly.lessons', { count: n })}
+                      </option>
+                    ))}
+                  </select>
+                  <OutlineButton type="button" onClick={() => setWeeklyPatterns(weeklyPatterns.filter((_, i) => i !== index))}>
+                    {t('connect.classes.weekly.remove')}
+                  </OutlineButton>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <CampusRoomPicker
+                    value={campusRoomPickerFromLegacy(
+                      pattern.campus_room_id?.split('-')[0] ?? '',
+                      pattern.campus_room_label ?? '',
+                      pattern.campus_room_id,
+                    )}
+                    onChange={(next) => {
+                      const updated = [...weeklyPatterns]
+                      updated[index] = {
+                        ...pattern,
+                        campus_room_id: next.campusRoomId || null,
+                        campus_room_label: next.room || null,
+                      }
+                      setWeeklyPatterns(updated)
+                    }}
+                    blockLabel={t('grid.control.form.block')}
+                    roomLabel={t('grid.control.form.room')}
+                    previewHeight="168px"
+                  />
+                </div>
               </div>
             ))}
             <OutlineButton type="button" onClick={() => setWeeklyPatterns([...weeklyPatterns, defaultPattern()])}>

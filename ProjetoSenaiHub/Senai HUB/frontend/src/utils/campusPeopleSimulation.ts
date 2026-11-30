@@ -118,6 +118,6 @@ export function countPeopleByRole(people: CampusPersonLocation[]): Record<Campus
       acc[person.role] += 1
       return acc
     },
-    { aluno: 0, professor: 0, funcionario: 0 },
+    { aluno: 0, professor: 0, funcionario: 0, aula: 0 },
   )
 }

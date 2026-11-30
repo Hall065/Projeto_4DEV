@@ -213,6 +213,7 @@ class GridWorkflowService
             'description' => $ticket->summary,
             'room' => $ticket->room,
             'block' => $ticket->block,
+            'campus_room_id' => $ticket->campus_room_id,
             'assignee' => $ticket->assignee,
             'items' => [],
             'inventory_items' => [],
@@ -295,6 +296,7 @@ class GridWorkflowService
                 'description' => $payload['description'] ?? $ticket->summary,
                 'room' => $payload['room'] ?? $ticket->room,
                 'block' => $payload['block'] ?? $ticket->block,
+                'campus_room_id' => $payload['campus_room_id'] ?? $ticket->campus_room_id,
                 'assignee' => $payload['assignee'] ?? $ticket->assignee,
                 'items' => $payload['items'] ?? [],
                 'inventory_items' => $inventoryItems,
@@ -601,6 +603,7 @@ class GridWorkflowService
             'location' => [
                 'room' => $ticket->room,
                 'block' => $ticket->block,
+                'campus_room_id' => $ticket->campus_room_id,
             ],
         ];
     }

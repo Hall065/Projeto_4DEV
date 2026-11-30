@@ -13,6 +13,7 @@ use App\Models\Grid\GridTicket;
 use App\Models\Grid\GridTicketAttachment;
 use App\Services\Grid\GridTicketAttachmentService;
 use App\Services\Grid\GridWorkflowService;
+use App\Support\CampusRooms;
 use App\Support\GridCode;
 use App\Support\GridParticipantSync;
 use App\Support\HubRole;
@@ -111,11 +112,13 @@ class TicketController extends Controller
             'summary' => ['nullable', 'string'],
             'room' => ['nullable', 'string', 'max:100'],
             'block' => ['nullable', 'string', 'max:10'],
+            'campus_room_id' => CampusRooms::validationRule(),
             'priority' => ['nullable', Rule::in(['alta', 'media', 'baixa'])],
             'status' => ['nullable', Rule::in(GridWorkflowService::TICKET_STATUSES)],
             'assignee' => ['nullable', 'string', 'max:255'],
             'opened_at' => ['nullable', 'date'],
         ]);
+        $validated = CampusRooms::applyToPayload($validated);
 
         $status = $this->workflow->resolveStatusForNewTicket(
             $validated['assignee'] ?? null,
@@ -157,6 +160,7 @@ class TicketController extends Controller
             'summary' => ['nullable', 'string'],
             'room' => ['nullable', 'string', 'max:100'],
             'block' => ['nullable', 'string', 'max:10'],
+            'campus_room_id' => CampusRooms::validationRule(),
             'priority' => ['nullable', Rule::in(['alta', 'media', 'baixa'])],
             'status' => ['nullable', Rule::in(GridWorkflowService::TICKET_STATUSES)],
             'assignee' => ['nullable', 'string', 'max:255'],
@@ -165,6 +169,7 @@ class TicketController extends Controller
             'fixed_description' => ['nullable', 'string'],
             'considerations' => ['nullable', 'string'],
         ]);
+        $validated = CampusRooms::applyToPayload($validated);
 
         if (
             isset($validated['status'])

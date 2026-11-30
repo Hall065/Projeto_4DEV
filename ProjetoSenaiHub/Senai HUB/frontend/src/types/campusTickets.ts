@@ -11,6 +11,8 @@ export interface CampusTicketMarker {
   title: string
   blockId: CampusBlockId
   room?: string
+  campusRoomId?: string
+  position?: { x: number; y: number; z: number }
   priority: GridPriority
   status: CampusTicketMarkerStatus
   statusLabel: string

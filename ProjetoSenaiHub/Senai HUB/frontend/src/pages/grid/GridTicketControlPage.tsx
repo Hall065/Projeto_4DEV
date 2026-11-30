@@ -17,6 +17,7 @@ import {
 import { GridTicketStatusBadge } from '../../components/grid/GridBadges'
 import { GridTicketAttachmentsPanel, uploadPendingTicketAttachments } from '../../components/grid/GridTicketAttachmentsPanel'
 import { GridTicketControlPanel, GridTicketControlPanelSkeleton } from '../../components/grid/GridTicketControlPanel'
+import { CampusRoomPicker, campusRoomPickerFromLegacy } from '../../components/map/CampusRoomPicker'
 import { useAuth } from '../../contexts/AuthContext'
 import { gridService } from '../../services/gridService'
 import type { GridPriority, GridTicket, GridTicketReport } from '../../types/grid'
@@ -44,6 +45,7 @@ export function GridTicketControlPage() {
     summary: '',
     room: '',
     block: '',
+    campus_room_id: '',
     priority: 'media' as GridPriority,
   })
   const [createAttachments, setCreateAttachments] = useState<File[]>([])
@@ -135,13 +137,14 @@ export function GridTicketControlPage() {
         summary: createForm.summary.trim(),
         room: createForm.room.trim(),
         block: createForm.block.trim(),
+        campus_room_id: createForm.campus_room_id || null,
         priority: createForm.priority,
       })
       if (createAttachments.length > 0) {
         await uploadPendingTicketAttachments(created.id, createAttachments)
       }
       setCreateOpen(false)
-      setCreateForm({ requester: '', title: '', summary: '', room: '', block: '', priority: 'media' })
+      setCreateForm({ requester: '', title: '', summary: '', room: '', block: '', campus_room_id: '', priority: 'media' })
       setCreateAttachments([])
       loadList()
       setSelectedId(created.id)
@@ -294,26 +297,19 @@ export function GridTicketControlPage() {
               />
             </FormField>
           </div>
-          <FormField label={t('grid.control.form.room')}>
-            <input
-              className={inputClass}
-              value={createForm.room}
-              onChange={(e) => setCreateForm({ ...createForm, room: e.target.value })}
-            />
-          </FormField>
-          <FormField label={t('grid.control.form.block')}>
-            <select
-              className={selectClass}
-              value={createForm.block}
-              onChange={(e) => setCreateForm({ ...createForm, block: e.target.value })}
-            >
-              <option value="">—</option>
-              <option value="A">A</option>
-              <option value="B">B</option>
-              <option value="C">C</option>
-              <option value="D">D</option>
-            </select>
-          </FormField>
+          <CampusRoomPicker
+            value={campusRoomPickerFromLegacy(createForm.block, createForm.room, createForm.campus_room_id)}
+            onChange={(next) =>
+              setCreateForm({
+                ...createForm,
+                campus_room_id: next.campusRoomId,
+                block: next.block,
+                room: next.room,
+              })
+            }
+            blockLabel={t('grid.control.form.block')}
+            roomLabel={t('grid.control.form.room')}
+          />
           <FormField label={t('grid.control.form.priority')}>
             <select
               className={selectClass}

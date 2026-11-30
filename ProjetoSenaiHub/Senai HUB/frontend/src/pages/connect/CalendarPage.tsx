@@ -15,6 +15,7 @@ import {
   selectClass,
 } from '../../components/connect/ConnectShared'
 import { ClassSchedulePanel } from '../../components/connect/ClassSchedulePanel'
+import { CampusRoomPicker, campusRoomPickerFromLegacy } from '../../components/map/CampusRoomPicker'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useConfirmAction } from '../../hooks/useConfirmAction'
 import { useCrudToast } from '../../hooks/useCrudToast'
@@ -48,6 +49,9 @@ const emptyLessonForm = {
   subject: 'Aula regular',
   lessons_count: '4',
   notes: '',
+  campus_room_id: '',
+  campus_room_label: '',
+  campus_block: '',
 }
 
 export function CalendarPage() {
@@ -185,6 +189,9 @@ export function CalendarPage() {
       subject: lesson.subject,
       lessons_count: String(lesson.lessons_count),
       notes: lesson.notes ?? '',
+      campus_room_id: lesson.campus_room_id ?? '',
+      campus_room_label: lesson.campus_room_label ?? '',
+      campus_block: lesson.campus_block_id ?? '',
     })
     setDrawerOpen(true)
   }
@@ -204,6 +211,7 @@ export function CalendarPage() {
       subject: form.subject,
       lessons_count: Number(form.lessons_count) || 4,
       notes: form.notes || null,
+      campus_room_id: form.campus_room_id || null,
     }
 
     try {
@@ -535,6 +543,19 @@ export function CalendarPage() {
               ))}
             </select>
           </FormField>
+          <CampusRoomPicker
+            value={campusRoomPickerFromLegacy(form.campus_block, form.campus_room_label, form.campus_room_id)}
+            onChange={(next) =>
+              setForm({
+                ...form,
+                campus_room_id: next.campusRoomId,
+                campus_room_label: next.room,
+                campus_block: next.block,
+              })
+            }
+            blockLabel={t('grid.control.form.block')}
+            roomLabel={t('grid.control.form.room')}
+          />
           <div className="sm:col-span-2">
             <FormField label={t('connect.calendar.form.notes')}>
               <textarea

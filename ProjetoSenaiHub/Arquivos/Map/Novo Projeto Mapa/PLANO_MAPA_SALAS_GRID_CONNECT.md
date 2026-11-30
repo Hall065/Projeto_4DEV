@@ -1,22 +1,22 @@
 ---
 name: Mapa salas Grid Connect
 overview: Trocar os GLBs do campus, publicar um catálogo estável de salas a partir do mapa novo, e amarrar Grid (chamados/tarefas → marcadores na sala) e Connect (aulas por dia/sala → marcadores na grade do aluno/professor).
-status: ready-to-implement
+status: implemented-2026-11-30
 created: 2026-11-30
 estimate: 7-10h continuous (Fases 0-2 ~4-5h; Fase 3 ~2.5-3.5h)
 todos:
   - id: swap-glbs
     content: Trocar GLBs A–D + Externo no public/models/campus e atualizar campusBlocks/assets
-    status: pending
+    status: completed
   - id: campus-rooms-catalog
     content: Gerar campus-rooms.json/helpers a partir de salas-geo.json (id estável + centróide dm)
-    status: pending
+    status: completed
   - id: grid-room-picker-markers
     content: CampusRoomPicker no Grid + campus_room_id + pins com position da sala
-    status: pending
+    status: completed
   - id: connect-lesson-rooms-map
     content: campus_room_id em patterns/lessons + mapa Connect filtrado por dia/grade
-    status: pending
+    status: completed
 ---
 
 # Plano: mapa novo + salas no Grid e Connect

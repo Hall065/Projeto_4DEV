@@ -18,6 +18,7 @@ class GridTicketResource extends JsonResource
             'summary' => $this->summary ?? '',
             'room' => $this->room ?? '',
             'block' => $this->block ?? '',
+            'campus_room_id' => $this->campus_room_id,
             'priority' => $this->priority,
             'opened_at' => $this->opened_at?->toIso8601String(),
             'started_at' => $this->started_at?->toIso8601String(),

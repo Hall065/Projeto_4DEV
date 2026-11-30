@@ -1,4 +1,4 @@
-import { CAMPUS_BLOCKS } from '../constants/campusBlocks'
+import { CAMPUS_BLOCKS, CAMPUS_MODEL_FILES } from '../constants/campusBlocks'
 
 let modelsAvailablePromise: Promise<boolean> | null = null
 let modelBuffersCache: Map<string, ArrayBuffer> | null = null
@@ -70,13 +70,13 @@ export function prefetchCampusModelBuffers(): Promise<Map<string, ArrayBuffer>> 
     }
 
     const entries = await Promise.all(
-      CAMPUS_BLOCKS.map(async (block) => {
-        const response = await fetch(block.modelFile)
+      CAMPUS_MODEL_FILES.map(async (modelFile) => {
+        const response = await fetch(modelFile)
         if (!response.ok) {
-          throw new Error(`Failed to fetch ${block.modelFile}`)
+          throw new Error(`Failed to fetch ${modelFile}`)
         }
         const buffer = await response.arrayBuffer()
-        return [block.modelFile, buffer] as const
+        return [modelFile, buffer] as const
       }),
     )
 
@@ -104,8 +104,13 @@ export function prefetchCampusMap3DAssets(): Promise<boolean> {
     const available = await campusModelsAvailable()
     if (!available) return false
 
-    const { loadCachedCampusBlocks } = await import('./campusMap3DCache')
-    await Promise.all([prefetchCampusModelBuffers(), preloadCampusMap3DViewer(), loadCachedCampusBlocks()])
+    const { loadCachedCampusBlocks, loadCachedCampusContextLayers } = await import('./campusMap3DCache')
+    await Promise.all([
+      prefetchCampusModelBuffers(),
+      preloadCampusMap3DViewer(),
+      loadCachedCampusBlocks(),
+      loadCachedCampusContextLayers(),
+    ])
     return true
   })().catch(() => {
     map3DAssetsPromise = null

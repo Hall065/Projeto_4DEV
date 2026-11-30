@@ -1,4 +1,4 @@
-import { GraduationCap, User, Users } from 'lucide-react'
+import { BookOpen, GraduationCap, User, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { CampusBlockId } from '../../constants/campusBlocks'
 import { CAMPUS_BLOCK_BY_ID } from '../../constants/campusBlocks'
@@ -17,6 +17,7 @@ const roleIcons: Record<CampusPersonRole, typeof User> = {
   aluno: GraduationCap,
   professor: User,
   funcionario: Users,
+  aula: BookOpen,
 }
 
 function RoleBadge({ role }: { role: CampusPersonRole }) {
@@ -101,7 +102,7 @@ export function CampusMapPeoplePanel({
             {t('mapComponents.peoplePanel.simulatedLocation')}
           </p>
           <p className="mt-1 text-[11px] text-hub-text-muted">{t('mapComponents.peoplePanel.clickMarkerHint')}</p>
-          <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
+          <dl className="mt-2 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
             <div>
               <dt className="text-[10px] text-hub-text-muted">{t('mapComponents.peoplePanel.students')}</dt>
               <dd className="text-base font-bold text-blue-600">{totals.aluno}</dd>
@@ -114,6 +115,10 @@ export function CampusMapPeoplePanel({
               <dt className="text-[10px] text-hub-text-muted">{t('mapComponents.peoplePanel.staff')}</dt>
               <dd className="text-base font-bold text-amber-600">{totals.funcionario}</dd>
             </div>
+            <div>
+              <dt className="text-[10px] text-hub-text-muted">{t('mapComponents.peoplePanel.roles.aula')}</dt>
+              <dd className="text-base font-bold text-hub-red">{totals.aula}</dd>
+            </div>
           </dl>
         </div>
       )}
@@ -123,7 +128,7 @@ export function CampusMapPeoplePanel({
 
 export function CampusMapPeopleLegend({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation()
-  const roles: CampusPersonRole[] = ['aluno', 'professor', 'funcionario']
+  const roles: CampusPersonRole[] = ['aluno', 'professor', 'funcionario', 'aula']
   return (
     <div
       className={`pointer-events-none absolute z-10 flex flex-wrap gap-2 ${compact ? 'right-2 top-2' : 'right-3 top-12'}`}

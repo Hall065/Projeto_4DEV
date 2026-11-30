@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'end_time',
     'lessons_count',
     'subject',
+    'campus_room_id',
 ])]
 class ConnectClassWeeklyPattern extends Model
 {

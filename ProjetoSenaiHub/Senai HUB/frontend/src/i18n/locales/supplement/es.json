@@ -804,6 +804,7 @@
       "maximizeTitle": "Maximizar mapa",
       "maximize": "Maximizar",
       "fullscreenTitle": "Mapa del campus SENAI",
+      "fullscreenHint": "Esc para salir · arrastre para navegar",
       "view3d": "Visualización 3D",
       "view2d": "Visualización 2D (modelos 3D no disponibles)",
       "enable3d": "Vista 3D",
@@ -821,7 +822,10 @@
       "resetViewTitle": "Restaurar vista del campus",
       "campus": "Campus",
       "hintMarkers": "Arrastre para navegar · Haga clic en el marcador o bloque",
-      "hintBlocks": "Arrastre para rotar · Scroll para acercar · Haga clic en el bloque"
+      "hintBlocks": "Arrastre para rotar · Scroll para acercar · Haga clic en el bloque",
+      "floorPicker": "Piso · {{block}}",
+      "floorGround": "Planta baja",
+      "floorLevel": "Piso {{level}}"
     },
     "ticketsPanel": {
       "selectedKind": "{{kind}} seleccionado",
@@ -864,10 +868,18 @@
       "roles": {
         "aluno": "Alumno",
         "professor": "Profesor",
-        "funcionario": "Funcionario"
+        "funcionario": "Funcionario",
+        "aula": "Clase"
       },
       "simulatedLocation": "Ubicación simulada",
       "clickMarkerHint": "Haga clic en un marcador o bloque para ver detalles"
+    },
+    "roomPreview": {
+      "title": "Vista previa de la sala",
+      "pickBlock": "Seleccione un bloque para ver la vista previa en el mapa.",
+      "blockOnly": "Bloque seleccionado",
+      "groundFloor": "Planta baja",
+      "level": "Nivel {{level}}"
     }
   },
   "toastUi": {

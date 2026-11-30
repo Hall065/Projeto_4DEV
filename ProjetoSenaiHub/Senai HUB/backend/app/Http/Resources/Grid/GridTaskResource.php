@@ -19,6 +19,7 @@ class GridTaskResource extends JsonResource
             'description' => $this->description ?? '',
             'room' => $this->room ?? '',
             'block' => $this->block ?? '',
+            'campus_room_id' => $this->campus_room_id,
             'opened_at' => $this->opened_at?->format('d/m/Y H:i') ?? '',
             'assignee' => $this->assignee,
             'items' => $this->items ?? [],

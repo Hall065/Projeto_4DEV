@@ -44,6 +44,7 @@ class ConnectScheduleService
                 'end_time' => $endTime,
                 'lessons_count' => (int) ($pattern['lessons_count'] ?? 4),
                 'subject' => (string) ($pattern['subject'] ?? 'Aula regular'),
+                'campus_room_id' => $pattern['campus_room_id'] ?? null,
             ]));
         }
 
@@ -242,6 +243,7 @@ class ConnectScheduleService
                         'subject' => $pattern->subject,
                         'lessons_count' => $pattern->lessons_count,
                         'status' => 'scheduled',
+                        'campus_room_id' => $pattern->campus_room_id,
                     ]);
 
                     $created++;
@@ -285,6 +287,7 @@ class ConnectScheduleService
             'lessons_count' => (int) ($payload['lessons_count'] ?? 4),
             'status' => $payload['status'] ?? 'scheduled',
             'notes' => $payload['notes'] ?? null,
+            'campus_room_id' => $payload['campus_room_id'] ?? null,
         ]);
 
         $this->attendance->provisionSessionForLesson($lesson->fresh(['connectClass.students']));
@@ -331,6 +334,9 @@ class ConnectScheduleService
             'lessons_count' => (int) ($payload['lessons_count'] ?? $lesson->lessons_count),
             'status' => $payload['status'] ?? $lesson->status,
             'notes' => array_key_exists('notes', $payload) ? $payload['notes'] : $lesson->notes,
+            'campus_room_id' => array_key_exists('campus_room_id', $payload)
+                ? $payload['campus_room_id']
+                : $lesson->campus_room_id,
         ]);
 
         return $lesson->fresh();

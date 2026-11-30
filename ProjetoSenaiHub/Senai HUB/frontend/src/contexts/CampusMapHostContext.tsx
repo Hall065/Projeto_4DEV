@@ -39,19 +39,20 @@ export function CampusMapHostProvider({ children }: { children: ReactNode }) {
 }
 
 export function useCampusMapHost() {
-  const context = useContext(CampusMapHostContext)
-  if (!context) {
-    throw new Error('useCampusMapHost must be used within CampusMapHostProvider')
-  }
-  return context
+  return useContext(CampusMapHostContext)
 }
 
 export function CampusMapSlot({ className = '', ...props }: CampusMapContainerProps) {
   const { t } = useTranslation()
-  const { isWarm, use3d } = useCampusMapHost()
+  const host = useCampusMapHost()
   const minHeight = props.minHeight ?? '360px'
 
-  if (!isWarm) {
+  // Outside provider (or HMR context mismatch): self-contained map.
+  if (!host) {
+    return <CampusMapContainer {...props} className={className} />
+  }
+
+  if (!host.isWarm) {
     return (
       <div
         className={`flex w-full items-center justify-center rounded-xl border border-hub-border/60 bg-[#e8edf5] text-sm text-hub-text-muted ${className}`}
@@ -62,5 +63,5 @@ export function CampusMapSlot({ className = '', ...props }: CampusMapContainerPr
     )
   }
 
-  return <CampusMapContainer {...props} className={className} use3d={use3d} />
+  return <CampusMapContainer {...props} className={className} use3d={host.use3d} />
 }

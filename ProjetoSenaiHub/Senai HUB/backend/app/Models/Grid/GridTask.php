@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'description',
     'room',
     'block',
+    'campus_room_id',
     'opened_at',
     'assignee',
     'assignee_user_id',

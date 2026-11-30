@@ -19,6 +19,7 @@ import { GridInventoryPicker, guardInventoryBeforeSubmit } from '../../component
 import { GridKanbanBoard, type KanbanColumnDef } from '../../components/grid/GridKanbanBoard'
 import { GridKanbanMoveConfirmModal } from '../../components/grid/GridKanbanMoveConfirmModal'
 import { applyTaskColumn, GridTaskKanbanCard } from '../../components/grid/GridTaskKanbanCard'
+import { CampusRoomPicker, campusRoomPickerFromLegacy } from '../../components/map/CampusRoomPicker'
 import type { GridInventoryLine } from '../../types/grid'
 import { gridService } from '../../services/gridService'
 import type { GridPriority, GridTaskCard, GridTaskColumn } from '../../types/grid'
@@ -31,6 +32,7 @@ const emptyForm = {
   description: '',
   room: '',
   block: '',
+  campus_room_id: '',
   assignee: '',
   items: '',
   priority: 'media' as GridPriority,
@@ -108,6 +110,7 @@ export function GridTasksPage() {
         description: task.description,
         room: task.room,
         block: task.block,
+        campus_room_id: task.campus_room_id ?? '',
         assignee: task.assignee ?? '',
         items: task.items.join(', '),
         priority: task.priority,
@@ -154,6 +157,7 @@ export function GridTasksPage() {
         description: form.description.trim(),
         room: form.room.trim(),
         block: form.block.trim(),
+        campus_room_id: form.campus_room_id || null,
         assignee: form.assignee.trim() || null,
         items: form.items.split(',').map((s) => s.trim()).filter(Boolean),
         inventory_items: inventoryItems,
@@ -335,12 +339,19 @@ export function GridTasksPage() {
               <textarea className={`${inputClass} min-h-[80px] py-2`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </FormField>
           </div>
-          <FormField label={t('grid.tasks.form.room')}>
-            <input className={inputClass} value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} />
-          </FormField>
-          <FormField label={t('grid.tasks.form.block')}>
-            <input className={inputClass} value={form.block} onChange={(e) => setForm({ ...form, block: e.target.value })} />
-          </FormField>
+          <CampusRoomPicker
+            value={campusRoomPickerFromLegacy(form.block, form.room, form.campus_room_id)}
+            onChange={(next) =>
+              setForm({
+                ...form,
+                campus_room_id: next.campusRoomId,
+                block: next.block,
+                room: next.room,
+              })
+            }
+            blockLabel={t('grid.tasks.form.block')}
+            roomLabel={t('grid.tasks.form.room')}
+          />
           <FormField label={t('grid.tasks.form.assignee')}>
             <input className={inputClass} value={form.assignee} onChange={(e) => setForm({ ...form, assignee: e.target.value })} />
           </FormField>

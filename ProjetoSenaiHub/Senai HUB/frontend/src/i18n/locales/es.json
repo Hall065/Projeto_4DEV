@@ -1061,9 +1061,15 @@
         "map": "Cargando mapa...",
         "list": "Cargando lista..."
       },
+      "filters": {
+        "block": "Filtrar por bloque",
+        "allBlocks": "Todos los bloques",
+        "showingBlock": "Mostrando bloque {{block}} · {{count}} registro(s)"
+      },
       "list": {
         "title": "Atenciones por ubicación (lista)",
-        "records": "{{count}} registros"
+        "records": "{{count}} registros",
+        "empty": "Ninguna atención en este bloque."
       },
       "links": {
         "tasks": "Ver tareas →",

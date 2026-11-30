@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'summary',
     'room',
     'block',
+    'campus_room_id',
     'priority',
     'status',
     'assignee',

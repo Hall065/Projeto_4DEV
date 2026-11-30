@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'lessons_count',
     'status',
     'notes',
+    'campus_room_id',
 ])]
 class ConnectLessonSchedule extends Model
 {

@@ -1061,9 +1061,15 @@
         "map": "Carregando mapa...",
         "list": "Carregando lista..."
       },
+      "filters": {
+        "block": "Filtrar por bloco",
+        "allBlocks": "Todos os blocos",
+        "showingBlock": "Exibindo bloco {{block}} · {{count}} registro(s)"
+      },
       "list": {
         "title": "Atendimentos por local (lista)",
-        "records": "{{count}} registros"
+        "records": "{{count}} registros",
+        "empty": "Nenhum atendimento neste bloco."
       },
       "links": {
         "tasks": "Ver tarefas →",

@@ -1061,9 +1061,15 @@
         "map": "Loading map...",
         "list": "Loading list..."
       },
+      "filters": {
+        "block": "Filter by block",
+        "allBlocks": "All blocks",
+        "showingBlock": "Showing block {{block}} · {{count}} record(s)"
+      },
       "list": {
         "title": "Service by location (list)",
-        "records": "{{count}} records"
+        "records": "{{count}} records",
+        "empty": "No service items in this block."
       },
       "links": {
         "tasks": "View tasks →",

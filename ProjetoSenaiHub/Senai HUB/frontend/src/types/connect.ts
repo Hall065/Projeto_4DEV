@@ -69,6 +69,8 @@ export interface ConnectWeeklyPattern {
   end_time: string
   lessons_count: number
   subject: string
+  campus_room_id?: string | null
+  campus_room_label?: string | null
 }
 
 export interface ConnectSchedulePlan {
@@ -96,6 +98,10 @@ export interface ConnectLessonSchedule {
   lessons_count: number
   status: string
   notes?: string | null
+  campus_room_id?: string | null
+  campus_room_label?: string | null
+  campus_block_id?: string | null
+  campus_room_position?: { x: number; y: number; z: number } | null
   class?: ConnectClass
   teacher?: ConnectTeacher
   attendance_session_id?: number | null

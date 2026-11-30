@@ -6,6 +6,7 @@ use App\Models\Grid\GridInventoryItem;
 use App\Models\Grid\GridInventoryReservation;
 use App\Models\Grid\GridTask;
 use App\Models\Grid\GridTicket;
+use App\Support\CampusRooms;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
@@ -183,8 +184,11 @@ class GridSampleTicketsSeeder extends Seeder
                 ->addDays($sample['day'])
                 ->setHour(9 + ($index % 5));
 
-            $room = (string) (101 + ($index % 15));
-            $block = ['A', 'B', 'C'][$index % 3];
+            $seedRooms = CampusRooms::ids();
+            $campusRoomId = $seedRooms !== [] ? $seedRooms[$index % count($seedRooms)] : null;
+            $mirror = CampusRooms::mirrorFields($campusRoomId);
+            $room = $mirror['room'] !== '' ? $mirror['room'] : (string) (101 + ($index % 15));
+            $block = $mirror['block'] !== '' ? $mirror['block'] : ['A', 'B', 'C', 'D'][$index % 4];
 
             $payload = [
                 'requester' => $requesters[$index % count($requesters)],
@@ -192,6 +196,7 @@ class GridSampleTicketsSeeder extends Seeder
                 'summary' => 'Chamado de demonstração vinculado ao estoque e fluxo de manutenção.',
                 'room' => $room,
                 'block' => $block,
+                'campus_room_id' => $campusRoomId,
                 'priority' => $sample['priority'],
                 'status' => $sample['status'],
                 'assignee' => $sample['assignee'],
@@ -243,6 +248,7 @@ class GridSampleTicketsSeeder extends Seeder
                     'description' => $payload['summary'],
                     'room' => $room,
                     'block' => $block,
+                    'campus_room_id' => $campusRoomId,
                     'assignee' => $sample['assignee'],
                     'items' => [],
                     'inventory_items' => $inventoryLines,
@@ -313,6 +319,10 @@ class GridSampleTicketsSeeder extends Seeder
 
         foreach ($scoped as $index => $sample) {
             $openedAt = Carbon::now()->subDays(3 - $index)->setHour(10);
+            $seedRooms = CampusRooms::ids();
+            $bRooms = array_values(array_filter($seedRooms, static fn (string $id): bool => str_starts_with($id, 'B-')));
+            $campusRoomId = ($bRooms !== [] ? $bRooms : $seedRooms)[$index % max(1, count($bRooms !== [] ? $bRooms : $seedRooms))] ?? null;
+            $mirror = CampusRooms::mirrorFields($campusRoomId);
 
             $ticket = GridTicket::query()->updateOrCreate(
                 ['code' => $sample['code']],
@@ -320,8 +330,9 @@ class GridSampleTicketsSeeder extends Seeder
                     'requester' => $sample['requester'],
                     'title' => $sample['title'],
                     'summary' => 'Chamado de demonstracao para teste de escopo por perfil.',
-                    'room' => (string) (204 + $index),
-                    'block' => 'B',
+                    'room' => $mirror['room'] !== '' ? $mirror['room'] : (string) (204 + $index),
+                    'block' => $mirror['block'] !== '' ? $mirror['block'] : 'B',
+                    'campus_room_id' => $campusRoomId,
                     'priority' => $sample['priority'],
                     'status' => $sample['status'],
                     'assignee' => $sample['assignee'],
@@ -339,6 +350,7 @@ class GridSampleTicketsSeeder extends Seeder
                     'description' => $ticket->summary,
                     'room' => $ticket->room,
                     'block' => $ticket->block,
+                    'campus_room_id' => $ticket->campus_room_id,
                     'assignee' => $sample['assignee'],
                     'items' => [],
                     'inventory_items' => [],

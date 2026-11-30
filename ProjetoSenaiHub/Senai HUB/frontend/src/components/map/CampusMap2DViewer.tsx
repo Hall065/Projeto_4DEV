@@ -19,6 +19,8 @@ export interface CampusMap2DViewerProps {
   selectedBlockId?: CampusBlockId | null
   selectedPersonId?: string | null
   selectedTicketId?: string | null
+  visibleBlockIds?: CampusBlockId[] | null
+  focusKey?: number
   onSelectBlock?: (blockId: CampusBlockId | null) => void
   onSelectPerson?: (personId: string | null) => void
   onSelectTicket?: (ticketId: string | null) => void
@@ -26,6 +28,7 @@ export interface CampusMap2DViewerProps {
   minHeight?: string
   compact?: boolean
   showPanel?: boolean
+  showToolbar?: boolean
 }
 
 export function CampusMap2DViewer({
@@ -35,6 +38,7 @@ export function CampusMap2DViewer({
   selectedBlockId = null,
   selectedPersonId = null,
   selectedTicketId = null,
+  visibleBlockIds = null,
   onSelectBlock,
   onSelectPerson,
   onSelectTicket,
@@ -46,6 +50,12 @@ export function CampusMap2DViewer({
   const { t } = useTranslation()
   const [internalSelected, setInternalSelected] = useState<CampusBlockId | null>(selectedBlockId)
   const activeBlockId = onSelectBlock ? selectedBlockId : internalSelected
+
+  const shownBlocks = useMemo(() => {
+    if (!visibleBlockIds || visibleBlockIds.length === 0) return CAMPUS_BLOCKS
+    const allowed = new Set(visibleBlockIds)
+    return CAMPUS_BLOCKS.filter((block) => allowed.has(block.id))
+  }, [visibleBlockIds])
 
   const peopleByBlock = useMemo(() => groupPeopleByBlock(people ?? []), [people])
   const ticketsByBlock = useMemo(() => groupTicketsByBlock(ticketMarkers ?? []), [ticketMarkers])
@@ -61,9 +71,13 @@ export function CampusMap2DViewer({
     return blockStats?.[blockId]?.total ?? 0
   }
 
+  const immersive = className.includes('rounded-none')
+
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-xl border border-hub-border/60 bg-[#e8edf5] ${className}`}
+      className={`relative w-full overflow-hidden bg-[#e8edf5] ${
+        immersive ? '' : 'rounded-xl border border-hub-border/60'
+      } ${className}`}
       style={{ height: minHeight, minHeight }}
     >
       <img
@@ -80,8 +94,8 @@ export function CampusMap2DViewer({
           </div>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-2 sm:gap-3">
-          {CAMPUS_BLOCKS.map((block) => {
+        <div className={`grid min-h-0 flex-1 gap-2 sm:gap-3 ${shownBlocks.length === 1 ? 'grid-cols-1' : 'grid-cols-2 grid-rows-2'}`}>
+          {shownBlocks.map((block) => {
             const count = markerCountForBlock(block.id)
             const isSelected = activeBlockId === block.id
 

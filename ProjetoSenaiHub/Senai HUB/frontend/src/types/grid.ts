@@ -41,6 +41,7 @@ export interface GridTicket {
   summary: string
   room: string
   block: string
+  campus_room_id?: string | null
   priority: GridPriority
   opened_at: string
   started_at?: string | null
@@ -76,6 +77,7 @@ export interface GridTaskCard {
   description: string
   room: string
   block: string
+  campus_room_id?: string | null
   opened_at: string
   completed_at?: string | null
   assignee: string | null

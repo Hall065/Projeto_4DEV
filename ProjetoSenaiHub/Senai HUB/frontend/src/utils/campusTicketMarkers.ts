@@ -8,6 +8,7 @@ import type {
 import { CAMPUS_TICKET_STATUS_COLORS } from '../types/campusTickets'
 import type { GridTaskCard, GridTicket, GridTicketStatus } from '../types/grid'
 import { normalizeCampusBlockId } from './campusBlockStats'
+import { getCampusRoomById, resolveCampusRoomPosition } from './campusRoomsCatalog'
 
 const BLOCK_IDS = CAMPUS_BLOCKS.map((block) => block.id)
 
@@ -25,6 +26,22 @@ function taskStatus(column: GridTaskCard['column']): CampusTicketMarkerStatus {
   return 'open'
 }
 
+function resolveBlockAndPosition(
+  campusRoomId: string | null | undefined,
+  blockRaw: string,
+): { blockId: CampusBlockId | null; position?: { x: number; y: number; z: number }; roomLabel?: string } {
+  const catalogRoom = getCampusRoomById(campusRoomId)
+  const blockId = (catalogRoom?.blockId ?? normalizeCampusBlockId(blockRaw)) as CampusBlockId | null
+  if (!blockId) return { blockId: null }
+
+  const position = resolveCampusRoomPosition(campusRoomId, blockId)
+  return {
+    blockId,
+    position,
+    roomLabel: catalogRoom?.label,
+  }
+}
+
 export function buildCampusTicketMarkers(
   tasks: GridTaskCard[],
   tickets: GridTicket[],
@@ -33,8 +50,8 @@ export function buildCampusTicketMarkers(
   const seen = new Set<string>()
 
   for (const ticket of tickets) {
-    const blockId = normalizeCampusBlockId(ticket.block)
-    if (!blockId) continue
+    const resolved = resolveBlockAndPosition(ticket.campus_room_id, ticket.block)
+    if (!resolved.blockId) continue
     const id = `ticket-${ticket.id}`
     if (seen.has(id)) continue
     seen.add(id)
@@ -43,8 +60,10 @@ export function buildCampusTicketMarkers(
       kind: 'ticket',
       code: ticket.code,
       title: ticket.title,
-      blockId,
-      room: ticket.room || undefined,
+      blockId: resolved.blockId,
+      room: resolved.roomLabel || ticket.room || undefined,
+      campusRoomId: ticket.campus_room_id || undefined,
+      position: resolved.position,
       priority: ticket.priority,
       status: ticketStatus(ticket.status),
       statusLabel: ticket.status.replace(/_/g, ' '),
@@ -53,8 +72,8 @@ export function buildCampusTicketMarkers(
   }
 
   for (const task of tasks) {
-    const blockId = normalizeCampusBlockId(task.block)
-    if (!blockId) continue
+    const resolved = resolveBlockAndPosition(task.campus_room_id, task.block)
+    if (!resolved.blockId) continue
     const id = `task-${task.id}`
     if (seen.has(id)) continue
     seen.add(id)
@@ -63,8 +82,10 @@ export function buildCampusTicketMarkers(
       kind: 'task',
       code: task.code,
       title: task.title,
-      blockId,
-      room: task.room || undefined,
+      blockId: resolved.blockId,
+      room: resolved.roomLabel || task.room || undefined,
+      campusRoomId: task.campus_room_id || undefined,
+      position: resolved.position,
       priority: task.priority,
       status: taskStatus(task.column),
       statusLabel: task.status_label,

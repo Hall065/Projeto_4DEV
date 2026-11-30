@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Connect;
 
+use App\Support\CampusRooms;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -13,6 +14,8 @@ class ConnectLessonScheduleResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $room = CampusRooms::find($this->campus_room_id);
+
         return [
             'id' => $this->id,
             'connect_class_id' => $this->connect_class_id,
@@ -25,6 +28,10 @@ class ConnectLessonScheduleResource extends JsonResource
             'lessons_count' => $this->lessons_count,
             'status' => $this->status,
             'notes' => $this->notes,
+            'campus_room_id' => $this->campus_room_id,
+            'campus_room_label' => $room['label'] ?? null,
+            'campus_room_position' => CampusRooms::position($this->campus_room_id),
+            'campus_block_id' => $room['block_id'] ?? null,
             'class' => new ConnectClassResource($this->whenLoaded('connectClass')),
             'teacher' => new ConnectTeacherResource($this->whenLoaded('teacher')),
             'attendance_session_id' => $this->whenLoaded('attendanceSession', fn () => $this->attendanceSession?->id),
