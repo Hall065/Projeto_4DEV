@@ -106,3 +106,4 @@ O app em `Mobile/senai-hub-app` usa Supabase e é um produto separado da API Lar
 - Backlog e status de melhorias: `SUGESTOES_MELHORIAS.md`
 - Permissões: `backend/config/permissions.php`, `frontend/src/config/navPermissions.ts`
 - Escopo por perfil: `backend/app/Support/UserAccessScope.php`
+- **Mapa 3D (próxima implementação):** [`HANDOFF_MAPA.md`](./HANDOFF_MAPA.md) → plano em `Arquivos/Map/Novo Projeto Mapa/`

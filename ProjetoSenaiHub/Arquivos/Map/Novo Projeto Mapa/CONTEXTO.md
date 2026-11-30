@@ -284,11 +284,13 @@ Visual: paredes (30,38,51), divisas entre salas (96,108,124), sala = cor do tipo
   volta de cada escada, blocos em vermelho e vão em verde).
 
 ### Próximo
-- Renders aprovados (30/11/2026). **Trocar os GLB** em `frontend/public/models/campus/` pelos de
-  `saida/blender/glb/` (inclui `Externo.glb` corrigido: laje reta). O `Externo.glb` ainda não é carregado
-  pelo site: precisa entrar em `campusBlocks.ts` (ou ir junto de algum bloco).
-- Conferir no viewer do site: marcadores/pontos fixos no Bloco D podem estar no referencial antigo (D girado).
-- Opcional: texturas (piso cerâmico, cimento nas oficinas, azulejo nos sanitários), telhado opcional.
+- **Plano aprovado (30/11/2026) — implementar no SENAI:** ver
+  [`PLANO_MAPA_SALAS_GRID_CONNECT.md`](./PLANO_MAPA_SALAS_GRID_CONNECT.md) e
+  [`HANDOFF_SENAI_IMPLEMENTAR_MAPA.md`](./HANDOFF_SENAI_IMPLEMENTAR_MAPA.md)
+  (trocar GLBs + Externo, catálogo de salas, Grid picker/pins, Connect aula↔sala↔mapa do dia).
+- Renders aprovados. GLBs novos em `saida/blender/glb/` (inclui `Externo.glb` laje reta); site ainda usa os antigos.
+- Conferir no viewer do site: marcadores no Bloco D (referencial antigo / D girado).
+- Opcional depois: texturas, telhado.
 
 ---
 
