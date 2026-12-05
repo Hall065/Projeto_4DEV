@@ -20,6 +20,7 @@ export function ChatbotPortal() {
   const pathname = usePathname();
   const session = useAuthStore((state) => state.session);
   const open = useChatbotStore((state) => state.open);
+  const openWithDraft = useChatbotStore((state) => state.openWithDraft);
   const reset = useChatbotStore((state) => state.reset);
   const role = session?.perfil?.tipo;
 
@@ -33,7 +34,7 @@ export function ChatbotPortal() {
 
   return (
     <>
-      <ChatbotFloatingButton onPress={open} />
+      <ChatbotFloatingButton onPress={open} onQuickAction={openWithDraft} />
       <ChatbotModal />
     </>
   );

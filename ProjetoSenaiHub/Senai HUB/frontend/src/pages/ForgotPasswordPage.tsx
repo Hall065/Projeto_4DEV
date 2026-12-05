@@ -54,6 +54,7 @@ export function ForgotPasswordPage() {
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         <AuthField
+          id="forgot-email"
           label={t('auth.email')}
           type="email"
           icon={Mail}
@@ -61,10 +62,11 @@ export function ForgotPasswordPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           autoComplete="email"
+          aria-describedby={error ? 'forgot-error' : undefined}
           required
         />
 
-        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p id="forgot-error" role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
         <AuthButton isLoading={isSubmitting}>{t('auth.sendLink')}</AuthButton>
       </form>

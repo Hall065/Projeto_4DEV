@@ -4,6 +4,7 @@ import type { Aluno, ContratoAluno, FrequenciaRegistro, LocalizacaoAluno, Salari
 export interface StudentDashboardData {
   aluno: Aluno | null;
   frequencias: FrequenciaRegistro[];
+  frequenciaIndisponivel?: boolean;
   salario: SalarioAluno | null;
   contratos: ContratoAluno[];
   localizacao: LocalizacaoAluno | null;
@@ -25,7 +26,7 @@ export const studentService = {
     }
 
     const [frequencias, salario, contratos, localizacoes] = await Promise.all([
-      safeResult(connectService.listFrequenciasByAluno(aluno.id, mesReferencia), []),
+      safeResult(connectService.listFrequenciasByAluno(aluno.id, mesReferencia), null),
       safeResult(connectService.calculateSalaryForAluno(aluno.id, mesReferencia), null),
       safeResult(connectService.listContratosByAluno(aluno.id), []),
       safeResult(connectService.listLocalizacoes(), []),
@@ -33,7 +34,8 @@ export const studentService = {
 
     return {
       aluno,
-      frequencias,
+      frequencias: frequencias ?? [],
+      frequenciaIndisponivel: frequencias === null,
       salario,
       contratos,
       localizacao: localizacoes.find((item) => item.aluno_id === aluno.id) ?? null,

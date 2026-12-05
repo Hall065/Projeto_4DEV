@@ -2,12 +2,14 @@ import { supabase } from '@/lib/supabase';
 import type {
   SafeAuthorization,
   SafeAuthorizationInput,
+  SafeAuthorizationLog,
   SafeAuthorizationStatus,
   SafeDashboard,
   SafeStudent,
 } from '@/types/safe.types';
 
 type Row = Record<string, unknown>;
+const SAFE_PAGE_SIZE = 50;
 
 function toAuthorization(row: Row): SafeAuthorization {
   return row as unknown as SafeAuthorization;
@@ -23,20 +25,18 @@ function toStudent(row: Row): SafeStudent {
   };
 }
 
-function startOfToday() {
-  const value = new Date();
-  value.setHours(0, 0, 0, 0);
-  return value.toISOString();
-}
-
 export const safeService = {
-  async listAuthorizations(filters?: { status?: SafeAuthorizationStatus; search?: string }) {
+  async listAuthorizations(
+    filters?: { status?: SafeAuthorizationStatus; search?: string },
+    page = 0
+  ) {
+    const from = page * SAFE_PAGE_SIZE;
     let query = supabase
       .schema('safe')
       .from('autorizacoes')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(100);
+      .range(from, from + SAFE_PAGE_SIZE - 1);
 
     if (filters?.status) query = query.eq('status', filters.status);
     if (filters?.search?.trim()) {
@@ -61,6 +61,17 @@ export const safeService = {
     const { data, error } = await query;
     if (error) throw error;
     return ((data ?? []) as Row[]).map(toStudent);
+  },
+
+  async listAuthorizationLogs(authorizationId: string): Promise<SafeAuthorizationLog[]> {
+    const { data, error } = await supabase
+      .schema('safe')
+      .from('logs_autorizacao')
+      .select('id,autorizacao_id,acao,usuario_id,created_at')
+      .eq('autorizacao_id', authorizationId)
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return (data ?? []) as SafeAuthorizationLog[];
   },
 
   async createAuthorization(input: SafeAuthorizationInput) {
@@ -95,15 +106,18 @@ export const safeService = {
   },
 
   async getDashboard(): Promise<SafeDashboard> {
-    const items = await this.listAuthorizations();
-    const today = startOfToday();
+    const { data, error } = await supabase.schema('safe').rpc('dashboard_metrics');
+    if (error) throw error;
+    const metrics = (data ?? {}) as Row;
     return {
-      total: items.length,
-      aguardandoProfessor: items.filter((item) => item.status === 'aguardando_professor').length,
-      liberadoPortaria: items.filter((item) => item.status === 'liberado_portaria').length,
-      finalizadosHoje: items.filter((item) => item.status === 'finalizado' && item.finalizada_em && item.finalizada_em >= today).length,
-      negados: items.filter((item) => item.status === 'negado').length,
-      recentes: items.slice(0, 8),
+      total: Number(metrics.total ?? 0),
+      aguardandoProfessor: Number(metrics.aguardandoProfessor ?? 0),
+      liberadoPortaria: Number(metrics.liberadoPortaria ?? 0),
+      finalizadosHoje: Number(metrics.finalizadosHoje ?? 0),
+      negados: Number(metrics.negados ?? 0),
+      recentes: Array.isArray(metrics.recentes)
+        ? (metrics.recentes as Row[]).map(toAuthorization)
+        : [],
     };
   },
 };

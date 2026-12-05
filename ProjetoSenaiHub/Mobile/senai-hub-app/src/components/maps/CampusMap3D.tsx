@@ -13,7 +13,6 @@ import {
 import { Asset } from 'expo-asset';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
-import { loadArrayBufferAsync, Renderer } from 'expo-three';
 import { Maximize2, Minimize2, Minus, Plus, RotateCcw, X } from 'lucide-react-native';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -32,6 +31,7 @@ import {
   type CampusTicketMarker,
 } from '@/types/campusTickets';
 import { ticketMarkerColor } from '@/utils/campusTicketMarkers';
+import { createExpoThreeRenderer, loadAssetArrayBuffer } from '@/lib/three-expo';
 import {
   buildBlockPinMarkers,
   buildGeographicPinMarkers,
@@ -114,7 +114,7 @@ function applyDefaultCampusView(orbit: OrbitState, center: THREE.Vector3, distan
 }
 
 function applyRendererViewport(
-  renderer: Renderer,
+  renderer: THREE.WebGLRenderer,
   width: number,
   height: number
 ) {
@@ -241,7 +241,7 @@ function toAbsoluteWebAssetUri(uri: string): string {
 async function loadCampusModelAsync(modelAsset: number): Promise<GltfResult> {
   const [asset] = await Asset.loadAsync(modelAsset);
   const uri = toAbsoluteWebAssetUri(asset.localUri ?? asset.uri);
-  const arrayBuffer = await loadArrayBufferAsync({ uri, onProgress: undefined });
+  const arrayBuffer = await loadAssetArrayBuffer(uri);
   const loader = new GLTFLoader();
 
   return new Promise((resolve, reject) => {
@@ -303,7 +303,7 @@ export function CampusMap3DViewer({
   const { t } = useI18n();
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  const rendererRef = useRef<Renderer | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const blocksRef = useRef<BlockGroup[]>([]);
   const meshTargetsRef = useRef<MeshOpacityTarget[]>([]);
   const peopleRef = useRef(people);
@@ -656,7 +656,7 @@ export function CampusMap3DViewer({
         );
         cameraRef.current = camera;
 
-        const renderer = new Renderer({
+        const renderer = createExpoThreeRenderer({
           gl,
           antialias: true,
           clearColor: 0xe8edf5,
@@ -961,7 +961,7 @@ export function CampusMap3DViewer({
   );
 }
 
-interface CampusMap3DContainerProps {
+export interface CampusMap3DContainerProps {
   people?: CampusPersonLocation[];
   personLegend?: CampusPersonLegendItem[];
   ticketMarkers?: CampusTicketMarker[];
@@ -1163,11 +1163,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.black,
-    shadowOpacity: 0.09,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 3px 8px rgba(0,0,0,0.09)' }
+      : { shadowColor: colors.black, shadowOpacity: 0.09, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 }),
   },
   legend: {
     position: 'absolute',
@@ -1243,11 +1241,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.navy,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.black,
-    shadowOpacity: 0.18,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 5,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 5px 10px rgba(0,0,0,0.18)' }
+      : { shadowColor: colors.black, shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 5 }),
   },
   modal: {
     flex: 1,

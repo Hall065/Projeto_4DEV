@@ -6,6 +6,7 @@ import { isStudentRole } from '@/lib/permissions';
 
 interface ChatbotState {
   isOpen: boolean;
+  draft: string;
   conversations: ChatConversation[];
   activeConversationId: string | null;
   messages: ChatMessage[];
@@ -16,13 +17,15 @@ interface ChatbotState {
   error: string | null;
   success: string | null;
   open: () => void;
+  openWithDraft: (draft: string) => void;
+  clearDraft: () => void;
   close: () => void;
   loadConversations: () => Promise<void>;
   selectConversation: (conversationId: string) => Promise<void>;
   createConversation: () => Promise<boolean>;
   archiveActiveConversation: () => Promise<boolean>;
   savePlan: (messageId: string, saved: boolean, note: string, status: string) => Promise<boolean>;
-  sendMessage: (message: string) => Promise<boolean>;
+  sendMessage: (message: string, suggestionId?: string) => Promise<boolean>;
   clearError: () => void;
   clearSuccess: () => void;
   reset: () => void;
@@ -42,6 +45,7 @@ function authorized() {
 
 export const useChatbotStore = create<ChatbotState>((set, get) => ({
   isOpen: false,
+  draft: '',
   conversations: [],
   activeConversationId: null,
   messages: [],
@@ -61,6 +65,18 @@ export const useChatbotStore = create<ChatbotState>((set, get) => ({
     set({ isOpen: true, error: null, success: null });
     void get().loadConversations();
   },
+
+  openWithDraft: (draft) => {
+    const session = useAuthStore.getState().session;
+    if (!session || isStudentRole(session.perfil?.tipo)) {
+      get().reset();
+      return;
+    }
+    set({ isOpen: true, draft: draft.trim(), error: null, success: null });
+    void get().loadConversations();
+  },
+
+  clearDraft: () => set({ draft: '' }),
 
   close: () => set({ isOpen: false }),
 
@@ -178,7 +194,7 @@ export const useChatbotStore = create<ChatbotState>((set, get) => ({
     }
   },
 
-  sendMessage: async (message: string) => {
+  sendMessage: async (message: string, suggestionId?: string) => {
     if (!authorized()) { get().reset(); return false; }
     const generation = sessionGeneration;
     const context = useChatbotContextStore.getState().context;
@@ -205,6 +221,7 @@ export const useChatbotStore = create<ChatbotState>((set, get) => ({
       const response = await chatbotService.sendMessage({
         conversationId: activeConversationId,
         message: trimmed,
+        suggestionId,
         context,
       });
 
@@ -249,6 +266,7 @@ export const useChatbotStore = create<ChatbotState>((set, get) => ({
     messageLoadSequence += 1;
     set({
       isOpen: false,
+      draft: '',
       conversations: [],
       activeConversationId: null,
       messages: [],

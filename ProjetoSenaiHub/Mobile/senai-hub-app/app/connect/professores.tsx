@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GraduationCap, UserCheck, Users } from 'lucide-react-native';
 import { CrudModal, type CrudField } from '@/components/common/CrudModal';
 import { AdvancedFilterPanel, FilterChoice } from '@/components/common/AdvancedFilters';
-import { FeedbackMessage, ListRow, MetricTile, SearchField, SurfaceCard } from '@/components/common/VisualPrimitives';
-import { ModuleScreen } from '@/components/screens/ModuleScreen';
+import { ListRow, MetricTile, SearchField } from '@/components/common/VisualPrimitives';
+import { ModuleListScreen } from '@/components/screens/ModuleListScreen';
 import { colors, connectTheme } from '@/constants/colors';
 import { USER_STATUS_OPTIONS } from '@/constants/form-options';
 import { useCrudResource } from '@/hooks/useCrudResource';
@@ -16,7 +16,7 @@ const fields: CrudField[] = [
   { name: 'foto_uri', label: 'Foto de perfil', type: 'image' },
   { name: 'nome', label: 'Nome completo', required: true },
   { name: 'email', label: 'E-mail institucional', required: true, keyboardType: 'email-address' },
-  { name: 'senha', label: 'Senha inicial', placeholder: 'Senai@123456', secureTextEntry: true },
+  { name: 'senha', label: 'Senha inicial (opcional)', placeholder: 'Minimo de 12 caracteres ou convite por e-mail', secureTextEntry: true },
   { name: 'cpf', label: 'CPF', placeholder: '111.111.111-11', mask: 'cpf' },
   { name: 'celular', label: 'Celular', placeholder: '(19) 98999-9999', mask: 'phone' },
   { name: 'especialidade', label: 'Especialidade' },
@@ -72,8 +72,8 @@ export default function ProfessoresScreen() {
 
   return (
     <>
-      <ModuleScreen
-      analysis={{ datasets: { professores: filtered }, filters: { search, ...appliedFilters }, error }}
+      <ModuleListScreen
+        analysis={{ datasets: { professores: filtered }, filters: { search, ...appliedFilters }, error }}
         kicker="SENAI Connect"
         title="Gerenciamento de professores"
         description="Cadastro, especialidades e status dos docentes."
@@ -83,52 +83,30 @@ export default function ProfessoresScreen() {
           setEditing(null);
           setModalOpen(true);
         }}
-      >
-        <View style={styles.metricGrid}>
-          <MetricTile label="Professores" value={items.length} accent={connectTheme.accent} icon={<Users size={16} color={connectTheme.accent} />} style={styles.metric} />
-          <MetricTile label="Ativos" value={items.filter((p) => p.status === 'ativo').length} accent={colors.green} icon={<UserCheck size={16} color={colors.green} />} style={styles.metric} />
-          <MetricTile label="Especialidades" value={new Set(items.map((p) => p.especialidade).filter(Boolean)).size} accent={colors.blue} icon={<GraduationCap size={16} color={colors.blue} />} style={styles.metric} />
-        </View>
-
-        <SearchField placeholder={t("Buscar por nome, e-mail ou CPF...")} value={search} onChangeText={setSearch} />
-
-        <AdvancedFilterPanel
-          resultCount={filtered.length}
-          activeCount={Object.values(appliedFilters).filter(Boolean).length}
-          onApply={() => setAppliedFilters(draftFilters)}
-          onClear={() => {
-            const cleared = { status: '', especialidade: '' };
-            setDraftFilters(cleared);
-            setAppliedFilters(cleared);
-          }}
-        >
-          <FilterChoice label="Status" value={draftFilters.status} options={USER_STATUS_OPTIONS} onChange={(status) => setDraftFilters((current) => ({ ...current, status }))} />
-          <FilterChoice label="Especialidade" value={draftFilters.especialidade} options={especialidadeOptions} onChange={(especialidade) => setDraftFilters((current) => ({ ...current, especialidade }))} />
-        </AdvancedFilterPanel>
-
-        <SurfaceCard title="Professores cadastrados" subtitle="Equipe docente ativa">
-          {error ? <FeedbackMessage variant="danger" message={error} /> : null}
-          {filtered.length === 0 ? <Text style={styles.empty}>{t("Nenhum professor encontrado.")}</Text> : null}
-          {filtered.map((professor) => (
-            <ListRow
-              key={professor.id}
-              title={professor.nome}
-              subtitle={`${professor.especialidade ?? 'Especialidade não informada'} • ${professor.email ?? 'Sem e-mail'}`}
-              badge={professor.status === 'ativo' ? 'Ativo' : professor.status}
-              badgeVariant={professor.status === 'ativo' ? 'success' : 'neutral'}
-              meta="BD"
-              initials={initials(professor.nome)}
-              imageUri={professor.foto_url}
-              accent={colors.green}
-              onEdit={() => {
-                setEditing(professor);
-                setModalOpen(true);
-              }}
-              onDelete={() => deleteItem(professor.id, professor.nome)}
-            />
-          ))}
-        </SurfaceCard>
-      </ModuleScreen>
+        data={filtered}
+        keyExtractor={(professor) => professor.id}
+        listTitle="Professores cadastrados"
+        listSubtitle="Equipe docente ativa"
+        listError={error}
+        emptyTitle="Nenhum professor encontrado."
+        header={(
+          <>
+            <View style={styles.metricGrid}>
+              <MetricTile label="Professores" value={items.length} accent={connectTheme.accent} icon={<Users size={16} color={connectTheme.accent} />} style={styles.metric} />
+              <MetricTile label="Ativos" value={items.filter((p) => p.status === 'ativo').length} accent={colors.green} icon={<UserCheck size={16} color={colors.green} />} style={styles.metric} />
+              <MetricTile label="Especialidades" value={new Set(items.map((p) => p.especialidade).filter(Boolean)).size} accent={colors.blue} icon={<GraduationCap size={16} color={colors.blue} />} style={styles.metric} />
+            </View>
+            <SearchField placeholder={t("Buscar por nome, e-mail ou CPF...")} value={search} onChangeText={setSearch} />
+            <AdvancedFilterPanel resultCount={filtered.length} activeCount={Object.values(appliedFilters).filter(Boolean).length} onApply={() => setAppliedFilters(draftFilters)} onClear={() => { const cleared = { status: '', especialidade: '' }; setDraftFilters(cleared); setAppliedFilters(cleared); }}>
+              <FilterChoice label="Status" value={draftFilters.status} options={USER_STATUS_OPTIONS} onChange={(status) => setDraftFilters((current) => ({ ...current, status }))} />
+              <FilterChoice label="Especialidade" value={draftFilters.especialidade} options={especialidadeOptions} onChange={(especialidade) => setDraftFilters((current) => ({ ...current, especialidade }))} />
+            </AdvancedFilterPanel>
+          </>
+        )}
+        renderItem={({ item: professor }) => (
+          <ListRow title={professor.nome} subtitle={`${professor.especialidade ?? 'Especialidade não informada'} • ${professor.email ?? 'Sem e-mail'}`} badge={professor.status === 'ativo' ? 'Ativo' : professor.status} badgeVariant={professor.status === 'ativo' ? 'success' : 'neutral'} meta="BD" initials={initials(professor.nome)} imageUri={professor.foto_url} accent={colors.green} onEdit={() => { setEditing(professor); setModalOpen(true); }} onDelete={() => deleteItem(professor.id, professor.nome)} />
+        )}
+      />
 
       <CrudModal
         visible={modalOpen}
@@ -151,6 +129,4 @@ export default function ProfessoresScreen() {
 const styles = StyleSheet.create({
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
   metric: { width: '48%' },
-  empty: { color: colors.grayText, fontSize: 12, fontWeight: '700' },
-  error: { color: colors.red, fontSize: 12, fontWeight: '700', marginBottom: 8 },
 });

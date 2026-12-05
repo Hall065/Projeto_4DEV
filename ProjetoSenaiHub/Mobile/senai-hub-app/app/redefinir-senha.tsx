@@ -5,6 +5,7 @@ import { Controller, useForm } from 'react-hook-form';
 import {
   Image,
   ImageBackground,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -19,6 +20,7 @@ import { useThemeColors } from '@/hooks/useThemeColors';
 import { updatePassword } from '@/lib/auth';
 import { redefinirSenhaSchema, type RedefinirSenhaFormData } from '@/utils/validators';
 import { useI18n } from '@/hooks/useI18n';
+import { usePasswordRecoveryStore } from '@/stores/password-recovery.store';
 
 const circuitBg = require('../assets/brand/senai-circuit-bg.png');
 
@@ -28,6 +30,9 @@ export default function RedefinirSenhaScreen() {
   const theme = useThemeColors();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const recoveryStatus = usePasswordRecoveryStore((state) => state.status);
+  const recoveryError = usePasswordRecoveryStore((state) => state.error);
+  const recoveryReady = recoveryStatus === 'ready';
 
   const { control, handleSubmit } = useForm<RedefinirSenhaFormData>({
     resolver: zodResolver(redefinirSenhaSchema),
@@ -51,7 +56,8 @@ export default function RedefinirSenhaScreen() {
       <ImageBackground
         source={circuitBg}
         style={styles.hero}
-        imageStyle={[styles.heroImage, { opacity: 0.36 }]}
+        resizeMode="cover"
+        imageStyle={{ opacity: 0.36 }}
       >
         <AtmosphericGlow />
         <Image source={getBrandAsset('hub', 'slogan', true)} style={styles.logo} resizeMode="contain" />
@@ -70,6 +76,8 @@ export default function RedefinirSenhaScreen() {
                 <Lock size={17} color={theme.textMuted} />
                 <TextInput
                   style={[styles.input, { color: theme.text }]}
+                  accessibilityLabel={t('Nova senha')}
+                  aria-label={Platform.OS === 'web' ? t('Nova senha') : undefined}
                   placeholder={t("••••••••")}
                   placeholderTextColor={theme.textSubtle}
                   secureTextEntry
@@ -93,6 +101,8 @@ export default function RedefinirSenhaScreen() {
                 <Lock size={17} color={theme.textMuted} />
                 <TextInput
                   style={[styles.input, { color: theme.text }]}
+                  accessibilityLabel={t('Confirmar senha')}
+                  aria-label={Platform.OS === 'web' ? t('Confirmar senha') : undefined}
                   placeholder={t("••••••••")}
                   placeholderTextColor={theme.textSubtle}
                   secureTextEntry
@@ -106,9 +116,22 @@ export default function RedefinirSenhaScreen() {
           )}
         />
 
+        {recoveryStatus === 'exchanging' ? (
+          <FeedbackMessage variant="info" message="Validando o link de recuperacao..." />
+        ) : null}
+        {recoveryStatus === 'idle' ? (
+          <FeedbackMessage variant="warning" message="Abra esta tela pelo link de recuperacao enviado por e-mail." />
+        ) : null}
+        {recoveryError ? <FeedbackMessage variant="danger" message={recoveryError} /> : null}
         {error ? <FeedbackMessage variant="danger" message={error} /> : null}
 
-        <AppButton label="Salvar nova senha" accent={colors.red} onPress={handleSubmit(onSubmit)} loading={loading} />
+        <AppButton
+          label="Salvar nova senha"
+          accent={colors.red}
+          onPress={handleSubmit(onSubmit)}
+          loading={loading || recoveryStatus === 'exchanging'}
+          disabled={!recoveryReady}
+        />
       </View>
     </View>
   );
@@ -123,7 +146,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 52,
   },
-  heroImage: { resizeMode: 'cover' },
   logo: { width: '92%', height: 90 },
   sheet: {
     flex: 1,

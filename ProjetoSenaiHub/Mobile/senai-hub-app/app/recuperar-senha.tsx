@@ -5,6 +5,9 @@ import { Controller, useForm } from 'react-hook-form';
 import {
   Image,
   ImageBackground,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -42,61 +45,79 @@ export default function RecuperarSenhaScreen() {
       setMessage({ text: error, variant: 'danger' });
       return;
     }
-    setMessage({ text: 'Enviamos um link de recuperação para o seu e-mail.', variant: 'success' });
+    setMessage({
+      text: 'Se existir uma conta para este e-mail, enviaremos um link de recuperacao.',
+      variant: 'success',
+    });
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.appBackground }]}>
-      <ImageBackground
-        source={circuitBg}
-        style={styles.hero}
-        imageStyle={[styles.heroImage, { opacity: 0.36 }]}
-      >
-        <AtmosphericGlow />
-        <Image source={getBrandAsset('hub', 'slogan', true)} style={styles.logo} resizeMode="contain" />
-      </ImageBackground>
-      <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
-        <Text style={[styles.title, { color: theme.text }]}>{t("Recuperar senha")}</Text>
-        <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-          {t("Informe o e-mail institucional para receber as instruções de redefinição.")}</Text>
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: theme.appBackground }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ImageBackground
+          source={circuitBg}
+          style={styles.hero}
+          resizeMode="cover"
+          imageStyle={{ opacity: 0.36 }}
+        >
+          <AtmosphericGlow />
+          <Image source={getBrandAsset('hub', 'slogan', true)} style={styles.logo} resizeMode="contain" />
+        </ImageBackground>
+        <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t("Recuperar senha")}</Text>
+          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+            {t("Informe o e-mail institucional para receber as instruções de redefinição.")}</Text>
 
-        <Controller
-          control={control}
-          name="email"
-          render={({ field: { onChange, value }, fieldState: { error } }) => (
-            <View style={styles.field}>
-              <Text style={[styles.label, { color: theme.text }]}>{t("E-mail")}</Text>
-              <View style={[styles.inputWrap, { backgroundColor: theme.input, borderColor: theme.line }]}>
-                <Mail size={17} color={theme.textMuted} />
-                <TextInput
-                  style={[styles.input, { color: theme.text }]}
-                  placeholder={t("seu@email.com")}
-                  placeholderTextColor={theme.textSubtle}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  value={value}
-                  onChangeText={onChange}
-                />
+          <Controller
+            control={control}
+            name="email"
+            render={({ field: { onChange, value }, fieldState: { error } }) => (
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: theme.text }]}>{t("E-mail")}</Text>
+                <View style={[styles.inputWrap, { backgroundColor: theme.input, borderColor: theme.line }]}>
+                  <Mail size={17} color={theme.textMuted} />
+                  <TextInput
+                    style={[styles.input, { color: theme.text }]}
+                    accessibilityLabel={t('E-mail')}
+                    aria-label={Platform.OS === 'web' ? t('E-mail') : undefined}
+                    aria-describedby={Platform.OS === 'web' && error ? 'recovery-email-error' : undefined}
+                    aria-invalid={Platform.OS === 'web' && error ? true : undefined}
+                    placeholder={t("seu@email.com")}
+                    placeholderTextColor={theme.textSubtle}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    value={value}
+                    onChangeText={onChange}
+                  />
+                </View>
+                {error ? (
+                  <Text nativeID="recovery-email-error" accessibilityRole={Platform.OS === 'web' ? 'alert' : undefined} accessibilityLiveRegion="polite" style={styles.error}>
+                    {error.message}
+                  </Text>
+                ) : null}
               </View>
-              {error ? <Text style={styles.error}>{error.message}</Text> : null}
-            </View>
-          )}
-        />
+            )}
+          />
 
-        {message ? <FeedbackMessage variant={message.variant} message={message.text} /> : null}
+          {message ? <FeedbackMessage variant={message.variant} message={message.text} /> : null}
 
-        <AppButton label="Enviar link" accent={colors.red} onPress={handleSubmit(onSubmit)} loading={loading} />
+          <AppButton label="Enviar link" accent={colors.red} onPress={handleSubmit(onSubmit)} loading={loading} />
 
-        <Link href="/login" style={styles.link}>
-          Voltar ao login
-        </Link>
-      </View>
-    </View>
+          <Link href="/login" style={styles.link}>
+            Voltar ao login
+          </Link>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.white },
+  content: { flexGrow: 1 },
   hero: {
     minHeight: 230,
     backgroundColor: colors.navy,
@@ -104,7 +125,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 52,
   },
-  heroImage: { resizeMode: 'cover' },
   logo: { width: '92%', height: 90 },
   sheet: {
     flex: 1,

@@ -1,9 +1,10 @@
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { X } from 'lucide-react-native';
+import { MotionModal } from '@/components/common/MotionModal';
 import { AnimatedPressable } from '@/components/common/VisualPrimitives';
 import { colors } from '@/constants/colors';
-import { useMotionPreference } from '@/hooks/useMotionPreference';
 import { useThemeColors } from '@/hooks/useThemeColors';
+import { useI18n } from '@/hooks/useI18n';
 
 interface FormBottomSheetProps {
   visible: boolean;
@@ -14,31 +15,28 @@ interface FormBottomSheetProps {
 
 export function FormBottomSheet({ visible, title, onClose, children }: FormBottomSheetProps) {
   const theme = useThemeColors();
-  const { shouldAnimate } = useMotionPreference();
-
+  const { t } = useI18n();
   return (
-    <Modal visible={visible} animationType={shouldAnimate ? 'slide' : 'none'} transparent onRequestClose={onClose}>
-      <View style={[styles.overlay, { backgroundColor: theme.overlay }]}>
-        <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
-            <AnimatedPressable style={[styles.closeButton, { backgroundColor: theme.surfaceSoft }]} onPress={onClose}>
-              <X size={18} color={theme.text} />
-            </AnimatedPressable>
-          </View>
-          <ScrollView style={styles.content}>{children}</ScrollView>
-        </View>
+    <MotionModal
+      visible={visible}
+      placement="bottom"
+      keyboardAvoiding
+      dismissOnBackdrop
+      onRequestClose={onClose}
+      contentStyle={[styles.sheet, { backgroundColor: theme.surface }]}
+    >
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t(title)}</Text>
+        <AnimatedPressable accessibilityLabel={t('Fechar')} accessibilityRole="button" style={[styles.closeButton, { backgroundColor: theme.surfaceSoft }]} onPress={onClose}>
+          <X size={18} color={theme.text} />
+        </AnimatedPressable>
       </View>
-    </Modal>
+      <ScrollView style={styles.content}>{children}</ScrollView>
+    </MotionModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
   sheet: {
     maxHeight: '85%',
     backgroundColor: colors.white,

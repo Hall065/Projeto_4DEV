@@ -1,12 +1,15 @@
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BookOpen, CalendarDays, GraduationCap, Users } from 'lucide-react-native';
 import { CrudModal, type CrudField, type CrudOption } from '@/components/common/CrudModal';
 import { AdvancedFilterPanel, FilterChoice } from '@/components/common/AdvancedFilters';
-import { FeedbackMessage, ListRow, MetricTile, SearchField, SurfaceCard } from '@/components/common/VisualPrimitives';
-import { ModuleScreen } from '@/components/screens/ModuleScreen';
+import { AppButton, ListRow, MetricTile, SearchField, SurfaceCard } from '@/components/common/VisualPrimitives';
+import { ModuleListScreen } from '@/components/screens/ModuleListScreen';
 import { colors, connectTheme } from '@/constants/colors';
 import { PERIODO_OPTIONS, TURMA_STATUS_OPTIONS } from '@/constants/form-options';
+import { ROUTES } from '@/constants/routes';
+import { hasPermission, isProfessorRole } from '@/lib/permissions';
 import { useCrudResource } from '@/hooks/useCrudResource';
 import { useSelectOptions } from '@/hooks/useSelectOptions';
 import { connectService } from '@/services/connect.service';
@@ -52,6 +55,7 @@ function formValues(turma: Turma): Record<string, string> {
 
 export default function TurmasScreen() {
   const { t } = useI18n();
+  const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Turma | null>(null);
   const [search, setSearch] = useState('');
@@ -62,7 +66,8 @@ export default function TurmasScreen() {
   const [alunos, setAlunos] = useState<Aluno[]>([]);
   const [loadingAlunos, setLoadingAlunos] = useState(false);
   const session = useAuthStore((s) => s.session);
-  const isProfessor = session?.perfil?.tipo === 'professor';
+  const role = session?.perfil?.tipo;
+  const isProfessor = isProfessorRole(role);
   const { options, error: optionsError } = useSelectOptions(turmaOptionLoaders);
   const fields = getFields(options);
   const loadTurmas = useCallback(async () => {
@@ -114,8 +119,8 @@ export default function TurmasScreen() {
 
   return (
     <>
-      <ModuleScreen
-      analysis={{ datasets: { turmas: selectedTurma ? [selectedTurma] : filtered }, filters: { search, ...appliedFilters, selectedId: selectedTurma?.id }, error }}
+      <ModuleListScreen
+        analysis={{ datasets: { turmas: selectedTurma ? [selectedTurma] : filtered }, filters: { search, ...appliedFilters, selectedId: selectedTurma?.id }, error }}
         kicker="SENAI Connect"
         title="Turmas e Cursos"
         description={isProfessor ? 'Consulte suas turmas e os alunos vinculados.' : 'Gerencie turmas, cursos e vínculos acadêmicos.'}
@@ -125,74 +130,48 @@ export default function TurmasScreen() {
           setEditing(null);
           setModalOpen(true);
         }}
-      >
-        <View style={styles.metricGrid}>
-          <MetricTile label="Turmas ativas" value={items.filter((t) => t.status === 'ativa').length} accent={connectTheme.accent} icon={<Users size={16} color={connectTheme.accent} />} style={styles.metric} />
-          <MetricTile label="Cursos vinculados" value={new Set(items.map((t) => t.curso_id).filter(Boolean)).size} accent={colors.blue} icon={<BookOpen size={16} color={colors.blue} />} style={styles.metric} />
-          <MetricTile label="Períodos" value={new Set(items.map((t) => t.periodo).filter(Boolean)).size} accent={colors.orange} icon={<CalendarDays size={16} color={colors.orange} />} style={styles.metric} />
-          <MetricTile label="Professores" value={new Set(items.map((t) => t.professor_responsavel_id).filter(Boolean)).size} accent={colors.green} icon={<GraduationCap size={16} color={colors.green} />} style={styles.metric} />
-        </View>
-
-        <SearchField placeholder={t("Pesquisar turma, curso, professor ou período...")} value={search} onChangeText={setSearch} />
-
-        <AdvancedFilterPanel
-          resultCount={filtered.length}
-          activeCount={Object.values(appliedFilters).filter(Boolean).length}
-          onApply={() => setAppliedFilters(draftFilters)}
-          onClear={() => {
-            const cleared = { status: '', periodo: '', cursoId: '', professorId: '' };
-            setDraftFilters(cleared);
-            setAppliedFilters(cleared);
-          }}
-        >
-          <FilterChoice label="Status" value={draftFilters.status} options={TURMA_STATUS_OPTIONS} onChange={(status) => setDraftFilters((current) => ({ ...current, status }))} />
-          <FilterChoice label="Periodo" value={draftFilters.periodo} options={PERIODO_OPTIONS} onChange={(periodo) => setDraftFilters((current) => ({ ...current, periodo }))} />
-          <FilterChoice label="Curso" value={draftFilters.cursoId} options={courseFilterOptions} onChange={(cursoId) => setDraftFilters((current) => ({ ...current, cursoId }))} />
-          <FilterChoice label="Professor responsavel" value={draftFilters.professorId} options={professorFilterOptions} onChange={(professorId) => setDraftFilters((current) => ({ ...current, professorId }))} />
-        </AdvancedFilterPanel>
-
-        <SurfaceCard title="Turmas" subtitle="Turmas ativas e período de aulas">
-          {error || optionsError ? <FeedbackMessage variant="danger" message={error ?? optionsError ?? ''} /> : null}
-          {filtered.length === 0 ? <Text style={styles.empty}>{t("Nenhuma turma encontrada.")}</Text> : null}
-          {filtered.map((turma) => (
-            <ListRow
-              key={turma.id}
-              title={turma.nome}
-              subtitle={`${turma.curso_nome ?? turma.curso_id ?? 'Curso não vinculado'} • ${turma.periodo ?? 'sem período'}`}
-              badge={turma.status}
-              badgeVariant={turma.status === 'ativa' ? 'success' : 'neutral'}
-              initials={turma.nome.slice(0, 2).toUpperCase()}
-              accent={colors.green}
-              onPress={() => setSelectedTurma(turma)}
-              onEdit={isProfessor ? undefined : () => {
-                setEditing(turma);
-                setModalOpen(true);
-              }}
-              onDelete={isProfessor ? undefined : () => deleteItem(turma.id, turma.nome)}
-            />
-          ))}
-        </SurfaceCard>
-
-        {selectedTurma ? (
-          <SurfaceCard title="Alunos da turma" subtitle={`${selectedTurma.nome} - ${selectedTurma.curso_nome ?? 'Curso não vinculado'}`}>
-            <SearchField placeholder={t("Pesquisar aluno por nome, RM ou e-mail...")} value={alunoSearch} onChangeText={setAlunoSearch} />
-            {loadingAlunos ? <Text style={styles.empty}>{t("Carregando alunos...")}</Text> : null}
-            {!loadingAlunos && filteredAlunos.length === 0 ? <Text style={styles.empty}>{t("Nenhum aluno encontrado nesta turma.")}</Text> : null}
-            {!loadingAlunos && filteredAlunos.map((aluno) => (
-              <ListRow
-                key={aluno.id}
-                title={aluno.nome}
-                subtitle={`RM ${aluno.rm ?? 'sem RM'} - ${aluno.email_institucional ?? aluno.email ?? 'Sem e-mail'}`}
-                badge={aluno.status === 'ativo' ? 'Ativo' : aluno.status}
-                badgeVariant={aluno.status === 'ativo' ? 'success' : 'neutral'}
-                initials={aluno.nome.slice(0, 2).toUpperCase()}
-                imageUri={aluno.foto_url}
-                accent={connectTheme.accent}
-              />
-            ))}
-          </SurfaceCard>
-        ) : null}
-      </ModuleScreen>
+        data={filtered}
+        keyExtractor={(turma) => turma.id}
+        listTitle="Turmas"
+        listSubtitle="Turmas ativas e período de aulas"
+        listError={error ?? optionsError}
+        emptyTitle="Nenhuma turma encontrada."
+        header={(
+          <>
+            <View style={styles.metricGrid}>
+              <MetricTile label="Turmas ativas" value={items.filter((t) => t.status === 'ativa').length} accent={connectTheme.accent} icon={<Users size={16} color={connectTheme.accent} />} style={styles.metric} />
+              <MetricTile label="Cursos vinculados" value={new Set(items.map((t) => t.curso_id).filter(Boolean)).size} accent={colors.blue} icon={<BookOpen size={16} color={colors.blue} />} style={styles.metric} />
+              <MetricTile label="Períodos" value={new Set(items.map((t) => t.periodo).filter(Boolean)).size} accent={colors.orange} icon={<CalendarDays size={16} color={colors.orange} />} style={styles.metric} />
+              <MetricTile label="Professores" value={new Set(items.map((t) => t.professor_responsavel_id).filter(Boolean)).size} accent={colors.green} icon={<GraduationCap size={16} color={colors.green} />} style={styles.metric} />
+            </View>
+            <SearchField placeholder={t("Pesquisar turma, curso, professor ou período...")} value={search} onChangeText={setSearch} />
+            <AdvancedFilterPanel resultCount={filtered.length} activeCount={Object.values(appliedFilters).filter(Boolean).length} onApply={() => setAppliedFilters(draftFilters)} onClear={() => { const cleared = { status: '', periodo: '', cursoId: '', professorId: '' }; setDraftFilters(cleared); setAppliedFilters(cleared); }}>
+              <FilterChoice label="Status" value={draftFilters.status} options={TURMA_STATUS_OPTIONS} onChange={(status) => setDraftFilters((current) => ({ ...current, status }))} />
+              <FilterChoice label="Periodo" value={draftFilters.periodo} options={PERIODO_OPTIONS} onChange={(periodo) => setDraftFilters((current) => ({ ...current, periodo }))} />
+              <FilterChoice label="Curso" value={draftFilters.cursoId} options={courseFilterOptions} onChange={(cursoId) => setDraftFilters((current) => ({ ...current, cursoId }))} />
+              <FilterChoice label="Professor responsavel" value={draftFilters.professorId} options={professorFilterOptions} onChange={(professorId) => setDraftFilters((current) => ({ ...current, professorId }))} />
+            </AdvancedFilterPanel>
+            {selectedTurma ? (
+              <SurfaceCard title="Alunos da turma" subtitle={`${selectedTurma.nome} - ${selectedTurma.curso_nome ?? 'Curso não vinculado'}`}>
+                {hasPermission(role, 'connect.attendance.manage') ? (
+                  <AppButton
+                    label="Registrar frequência"
+                    accent={connectTheme.accent}
+                    onPress={() => router.push({ pathname: ROUTES.connect.frequencia, params: { turmaId: selectedTurma.id } })}
+                  />
+                ) : null}
+                <SearchField placeholder={t("Pesquisar aluno por nome, RM ou e-mail...")} value={alunoSearch} onChangeText={setAlunoSearch} />
+                {loadingAlunos ? <Text style={styles.empty}>{t("Carregando alunos...")}</Text> : null}
+                {!loadingAlunos && filteredAlunos.length === 0 ? <Text style={styles.empty}>{t("Nenhum aluno encontrado nesta turma.")}</Text> : null}
+                {!loadingAlunos && filteredAlunos.map((aluno) => <ListRow key={aluno.id} title={aluno.nome} subtitle={`RM ${aluno.rm ?? 'sem RM'} - ${aluno.email_institucional ?? aluno.email ?? 'Sem e-mail'}`} badge={aluno.status === 'ativo' ? 'Ativo' : aluno.status} badgeVariant={aluno.status === 'ativo' ? 'success' : 'neutral'} initials={aluno.nome.slice(0, 2).toUpperCase()} imageUri={aluno.foto_url} accent={connectTheme.accent} />)}
+              </SurfaceCard>
+            ) : null}
+          </>
+        )}
+        renderItem={({ item: turma }) => (
+          <ListRow title={turma.nome} subtitle={`${turma.curso_nome ?? turma.curso_id ?? 'Curso não vinculado'} • ${turma.periodo ?? 'sem período'}`} badge={turma.status} badgeVariant={turma.status === 'ativa' ? 'success' : 'neutral'} initials={turma.nome.slice(0, 2).toUpperCase()} accent={colors.green} onPress={() => setSelectedTurma(turma)} onEdit={isProfessor ? undefined : () => { setEditing(turma); setModalOpen(true); }} onDelete={isProfessor ? undefined : () => deleteItem(turma.id, turma.nome)} />
+        )}
+      />
 
       <CrudModal
         visible={modalOpen}
@@ -216,5 +195,4 @@ const styles = StyleSheet.create({
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
   metric: { width: '48%' },
   empty: { color: colors.grayText, fontSize: 12, fontWeight: '700' },
-  error: { color: colors.red, fontSize: 12, fontWeight: '700', marginBottom: 8 },
 });

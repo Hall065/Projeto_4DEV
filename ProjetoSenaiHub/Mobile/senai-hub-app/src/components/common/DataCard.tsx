@@ -43,22 +43,22 @@ export function DataCard({ title, subtitle, statusLabel, onPress }: DataCardProp
 
 const styles = StyleSheet.create({
   card: {
-    minHeight: 72,
+    minHeight: 80,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     backgroundColor: colors.white,
-    borderRadius: radius.lg,
-    padding: 12,
-    marginBottom: 10,
+    borderRadius: radius.xl,
+    padding: 14,
+    marginBottom: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    ...shadow.sm,
+    ...shadow.md,
   },
   avatar: {
     width: 44,
     height: 44,
-    borderRadius: 16,
+    borderRadius: 14,
     backgroundColor: '#FFE7E9',
     alignItems: 'center',
     justifyContent: 'center',
@@ -66,5 +66,5 @@ const styles = StyleSheet.create({
   avatarText: { color: colors.red, fontSize: 12, fontWeight: '900' },
   content: { flex: 1, minWidth: 0 },
   title: { fontSize: 14, fontWeight: '800', color: colors.navy },
-  subtitle: { marginTop: 3, fontSize: 11, lineHeight: 16, color: colors.grayText },
+  subtitle: { marginTop: 3, fontSize: 12, lineHeight: 16, color: colors.grayText },
 });

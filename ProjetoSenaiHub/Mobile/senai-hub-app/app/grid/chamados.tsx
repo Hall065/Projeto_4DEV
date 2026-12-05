@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import {
   AlertCircle,
@@ -32,7 +32,7 @@ import {
   WorkflowTabs,
   type WorkflowTab,
 } from '@/components/grid/GridWorkflowUI';
-import { ModuleScreen } from '@/components/screens/ModuleScreen';
+import { ModuleListScreen } from '@/components/screens/ModuleListScreen';
 import { colors, gridTheme } from '@/constants/colors';
 import { CHAMADO_PRIORIDADE_OPTIONS } from '@/constants/form-options';
 import { useConfirmDialog } from '@/hooks/useConfirmDialog';
@@ -176,6 +176,31 @@ function stageVariant(stage: Exclude<TicketStage, 'todos'>) {
   return 'info' as const;
 }
 
+const ticketNextStep: Record<Exclude<TicketStage, 'todos'>, string> = {
+  aberto: 'Aguardando atribuição pela equipe de manutenção.',
+  pendente: 'Aguardando início do atendimento.',
+  em_atendimento: 'Aguardando conclusão do serviço.',
+  validacao: 'Aguardando validação pela equipe responsável.',
+  concluido: 'Chamado encerrado.',
+};
+
+function latestTicketEvent(ticket: Chamado, task?: Tarefa | null) {
+  return [
+    ticket.avaliado_em,
+    ticket.aprovado_em,
+    ticket.data_fechamento,
+    ticket.concluido_em,
+    task?.concluido_em,
+    task?.fim_reparo,
+    task?.inicio_reparo,
+    ticket.iniciado_em,
+    ticket.data_abertura ?? ticket.created_at ?? ticket.criado_em,
+  ]
+    .map((value) => Date.parse(value ?? ''))
+    .filter(Number.isFinite)
+    .reduce<number | undefined>((latest, value) => Math.max(latest ?? value, value), undefined);
+}
+
 function priorityLabel(priority?: ChamadoPrioridade) {
   if (priority === 'urgente') return 'Urgente';
   if (priority === 'alta') return 'Alta';
@@ -264,7 +289,7 @@ function TicketCard({
               {chamado.titulo}
             </Text>
           </View>
-          <Pill label={stageLabel(stage)} variant={stageVariant(stage)} />
+          <Pill label={chamado.status === 'cancelado' ? 'Cancelado' : stageLabel(stage)} variant={stageVariant(stage)} />
         </View>
 
         {chamado.descricao ? (
@@ -306,8 +331,8 @@ function TicketCard({
             ) : null}
           </View>
           <Text style={[styles.cardDate, { color: theme.textSubtle }]}>
-            {formatAppDateTime(
-              chamado.data_abertura ?? chamado.created_at ?? chamado.criado_em,
+            {t('Último registro')}{' · '}{formatAppDateTime(
+              latestTicketEvent(chamado, linkedTask),
               language,
               t('Nao informado')
             )}
@@ -396,6 +421,7 @@ export default function ChamadosScreen() {
   const theme = useThemeColors();
   const { language, t } = useI18n();
   const router = useRouter();
+  const { scope } = useLocalSearchParams<{ scope?: string }>();
   const { confirm } = useConfirmDialog();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Chamado | null>(null);
@@ -413,6 +439,7 @@ export default function ChamadosScreen() {
   const session = useAuthStore((state) => state.session);
   const role = session?.perfil?.tipo;
   const requesterOnly = role === 'professor';
+  const onlyMine = requesterOnly || scope === 'mine';
   const canManage = ['admin', 'direcao', 'gerente_manutencao', 'grid_chefe'].includes(role ?? '');
   const { options, error: optionsError } = useSelectOptions(chamadoOptionLoaders);
   const fields = getFields(options, requesterOnly);
@@ -441,7 +468,7 @@ export default function ChamadosScreen() {
     deleteItem,
   } = useCrudResource<Chamado, Record<string, string>>({
     load: loadChamados,
-    create: (values) => gridService.createChamado(values, session?.userId),
+    create: gridService.createChamado,
     update: gridService.updateChamado,
     remove: gridService.deleteChamado,
   });
@@ -449,6 +476,7 @@ export default function ChamadosScreen() {
   const searched = useMemo(() => {
     const query = search.trim().toLowerCase();
     return items.filter((chamado) => {
+      if (onlyMine && (!session?.userId || (chamado.aberto_por !== session.userId && chamado.solicitante_id !== session.userId))) return false;
       if (priority !== 'todas' && chamado.prioridade !== priority) return false;
       if (!query) return true;
       return [
@@ -466,7 +494,7 @@ export default function ChamadosScreen() {
         .toLowerCase()
         .includes(query);
     });
-  }, [items, priority, search]);
+  }, [items, onlyMine, priority, search, session?.userId]);
 
   const stagesById = useMemo(
     () =>
@@ -568,8 +596,8 @@ export default function ChamadosScreen() {
 
   return (
     <>
-      <ModuleScreen
-      analysis={{ datasets: { chamados: selected ? [selected] : visibleTickets }, filters: { search, stage: activeStage, priority, selectedId: selected?.id }, error }}
+      <ModuleListScreen
+        analysis={{ datasets: { chamados: selected ? [selected] : visibleTickets }, filters: { search, stage: activeStage, priority, selectedId: selected?.id }, error }}
         kicker="SENAI Grid"
         title="Chamados"
         description={
@@ -583,8 +611,15 @@ export default function ChamadosScreen() {
           setEditing(null);
           setModalOpen(true);
         }}
-      >
-        <View style={styles.metricGrid}>
+        data={visibleTickets}
+        keyExtractor={(chamado) => chamado.id}
+        listTitle={activeStage === 'todos' ? 'Fila completa' : tabs.find((tab) => tab.id === activeStage)?.label}
+        listSubtitle={`${formatAppNumber(visibleTickets.length, language)} ${t(visibleTickets.length === 1 ? 'chamado' : 'chamados')}`}
+        emptyTitle="Nenhum chamado nesta etapa"
+        emptyMessage="Ajuste os filtros ou abra uma nova solicitacao."
+        header={(
+          <>
+          <View style={styles.metricGrid}>
           <MetricTile
             label="Abertos"
             value={items.filter((item) => getTicketStage(item, tarefas) === 'aberto').length}
@@ -622,6 +657,13 @@ export default function ChamadosScreen() {
         />
 
         <SurfaceCard style={styles.filterPanel}>
+          {!requesterOnly && (
+            <AppButton
+              label={onlyMine ? 'Ver todos os chamados' : 'Meus chamados'}
+              variant="secondary"
+              onPress={() => router.setParams({ scope: onlyMine ? 'all' : 'mine' })}
+            />
+          )}
           <WorkflowTabs
             tabs={tabs}
             active={activeStage}
@@ -662,37 +704,16 @@ export default function ChamadosScreen() {
             message={error ?? optionsError ?? actionError ?? ''}
           />
         ) : null}
+        {error && <AppButton label="Tentar novamente" variant="secondary" onPress={() => void reload()} />}
         {success ? <FeedbackMessage variant="success" message={success} /> : null}
 
-        <View style={styles.listHeader}>
-          <Text style={[styles.listTitle, { color: theme.text }]}>
-            {activeStage === 'todos'
-              ? t('Fila completa')
-              : t(tabs.find((tab) => tab.id === activeStage)?.label)}
-          </Text>
-          <Text style={[styles.listSubtitle, { color: theme.textMuted }]}>
-            {formatAppNumber(visibleTickets.length, language)}{' '}
-            {t(visibleTickets.length === 1 ? 'chamado' : 'chamados')}
-          </Text>
-        </View>
-
-        <View style={styles.ticketList}>
-          {visibleTickets.length === 0 ? (
-            <View style={[styles.emptyState, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-              <Wrench size={28} color={theme.textSubtle} />
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                {t('Nenhum chamado nesta etapa')}
-              </Text>
-              <Text style={[styles.emptyDescription, { color: theme.textMuted }]}>
-                {t('Ajuste os filtros ou abra uma nova solicitacao.')}
-              </Text>
-            </View>
-          ) : (
-            visibleTickets.map((chamado) => {
-              const stage = stagesById.get(chamado.id) ?? 'aberto';
-              return (
+          </>
+        )}
+        renderItem={({ item: chamado }) => {
+          const stage = stagesById.get(chamado.id) ?? 'aberto';
+          return (
+            <View style={styles.ticketListItem}>
                 <TicketCard
-                  key={chamado.id}
                   chamado={chamado}
                   stage={stage}
                   linkedTask={relatedTask(chamado.id)}
@@ -708,11 +729,10 @@ export default function ChamadosScreen() {
                   onValidate={() => setClosing(chamado)}
                   onDelete={() => deleteItem(chamado.id, chamado.titulo)}
                 />
-              );
-            })
-          )}
-        </View>
-      </ModuleScreen>
+            </View>
+          );
+        }}
+      />
 
       <CrudModal
         visible={modalOpen}
@@ -797,7 +817,7 @@ export default function ChamadosScreen() {
               return (
                 <>
                   <View style={styles.detailBadges}>
-                    <Pill label={stageLabel(stage)} variant={stageVariant(stage)} />
+                    <Pill label={selected.status === 'cancelado' ? 'Cancelado' : stageLabel(stage)} variant={stageVariant(stage)} />
                     <Pill
                       label={priorityLabel(selected.prioridade)}
                       variant={priorityVariant(selected.prioridade)}
@@ -808,6 +828,14 @@ export default function ChamadosScreen() {
                   </View>
 
                   <WorkflowProgress steps={workflowSteps} currentIndex={stageIndex(stage)} />
+
+                  <Text style={[styles.detailDescription, { color: theme.text }]}>
+                    {t(ticketNextStep[stage])}
+                  </Text>
+                  <InfoRow
+                    label="Último registro"
+                    value={formatAppDateTime(latestTicketEvent(selected, task), language, t('Não informado'))}
+                  />
 
                   <Text style={[styles.detailDescription, { color: theme.textMuted }]}>
                     {selected.descricao || t('Sem descricao informada.')}
@@ -985,18 +1013,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  priorityChipText: { fontSize: 10, fontWeight: '800' },
-  listHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    marginTop: 4,
-    marginBottom: 10,
-    paddingHorizontal: 2,
-  },
-  listTitle: { fontSize: 16, fontWeight: '900' },
-  listSubtitle: { fontSize: 11, fontWeight: '700' },
-  ticketList: { gap: 10 },
+  priorityChipText: { fontSize: 12, fontWeight: '800' },
+  ticketListItem: { marginBottom: 10 },
   ticketCard: {
     borderWidth: 1,
     borderLeftWidth: 4,
@@ -1011,21 +1029,22 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardHeading: { flex: 1, minWidth: 0 },
-  code: { color: colors.red, fontSize: 11, fontWeight: '900' },
+  code: { color: colors.red, fontSize: 12, fontWeight: '900' },
   cardTitle: { fontSize: 14, lineHeight: 19, fontWeight: '900', marginTop: 3 },
-  cardDescription: { fontSize: 11, lineHeight: 16, marginTop: 7 },
+  cardDescription: { fontSize: 12, lineHeight: 16, marginTop: 7 },
   cardMetaGrid: { gap: 6, marginTop: 10 },
   cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  cardMetaText: { flex: 1, minWidth: 0, fontSize: 11, fontWeight: '700' },
+  cardMetaText: { flex: 1, minWidth: 0, fontSize: 12, fontWeight: '700' },
   cardFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     gap: 8,
     marginTop: 10,
   },
   cardBadges: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  cardDate: { fontSize: 9, fontWeight: '700' },
+  cardDate: { flexShrink: 1, fontSize: 12, fontWeight: '700' },
   linkedTask: {
     borderRadius: 7,
     paddingHorizontal: 9,
@@ -1035,7 +1054,7 @@ const styles = StyleSheet.create({
     gap: 7,
     marginTop: 10,
   },
-  linkedTaskText: { flex: 1, minWidth: 0, fontSize: 10, fontWeight: '800' },
+  linkedTaskText: { flex: 1, minWidth: 0, fontSize: 12, fontWeight: '800' },
   cardActions: {
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
@@ -1046,29 +1065,19 @@ const styles = StyleSheet.create({
   cardAction: { flex: 1 },
   compactButton: { minHeight: 36, paddingHorizontal: 7 },
   deleteLink: { alignSelf: 'center', paddingHorizontal: 12, paddingBottom: 9 },
-  deleteLinkText: { color: colors.red, fontSize: 10, fontWeight: '800' },
-  emptyState: {
-    minHeight: 180,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  emptyTitle: { fontSize: 14, fontWeight: '900', marginTop: 10 },
-  emptyDescription: { textAlign: 'center', fontSize: 11, lineHeight: 16, marginTop: 4 },
+  deleteLinkText: { color: colors.red, fontSize: 12, fontWeight: '800' },
   detailBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 4 },
   detailDescription: { fontSize: 13, lineHeight: 19, marginVertical: 10 },
   evidenceBlock: { marginTop: 12 },
-  evidenceLabel: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase', marginBottom: 6 },
+  evidenceLabel: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', marginBottom: 6 },
   evidenceImage: { width: '100%', height: 190, borderRadius: 8, backgroundColor: colors.panelSoft },
   taskSummary: { borderRadius: 8, padding: 12, gap: 10, marginTop: 14 },
   taskSummaryHeader: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   taskSummaryText: { flex: 1, minWidth: 0 },
   taskSummaryTitle: { fontSize: 12, fontWeight: '900' },
-  taskSummarySubtitle: { fontSize: 10, marginTop: 2 },
+  taskSummarySubtitle: { fontSize: 12, marginTop: 2 },
   noteBox: { borderRadius: 8, padding: 12, marginTop: 12 },
-  noteLabel: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase' },
+  noteLabel: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase' },
   noteText: { fontSize: 12, lineHeight: 18, marginTop: 4 },
   detailActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
   detailAction: { minWidth: 145, flex: 1 },

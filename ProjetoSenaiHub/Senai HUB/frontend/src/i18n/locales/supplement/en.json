@@ -1077,6 +1077,10 @@
     "shared": {
       "loadingData": "Loading data...",
       "pagination": "Showing {{from}} to {{to}} of {{total}} records",
+      "paginationNavigation": "Page navigation",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "goToPage": "Go to page {{page}}",
       "noAttendanceRecords": "No attendance records yet.",
       "present": "Present ({{pct}}%)",
       "justified": "Justified absences ({{pct}}%)",

@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Bell, CheckCheck, X } from 'lucide-react-native';
 import { AnimataPressable } from '@/components/common/AnimataPrimitives';
+import { MotionModal } from '@/components/common/MotionModal';
 import { AppButton, FeedbackMessage, LoadingState } from '@/components/common/VisualPrimitives';
 import { colors } from '@/constants/colors';
 import { radius, spacing, touchTarget } from '@/constants/designTokens';
 import { useI18n } from '@/hooks/useI18n';
-import { useMotionPreference } from '@/hooks/useMotionPreference';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import type { Notificacao } from '@/services/notification.service';
 import { getAppLocale } from '@/utils/locale';
@@ -54,9 +54,6 @@ export function NotificationsModal({
   const theme = useThemeColors();
   const { language, t } = useI18n();
   const locale = getAppLocale(language);
-  const { duration } = useMotionPreference();
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(24)).current;
   const groups = useMemo(
     () => ({
       today: notifications.filter((item) => isToday(item.created_at)),
@@ -64,26 +61,6 @@ export function NotificationsModal({
     }),
     [notifications]
   );
-
-  useEffect(() => {
-    if (!visible) return;
-    opacity.setValue(duration === 0 ? 1 : 0);
-    translateY.setValue(duration === 0 ? 0 : 24);
-    Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [duration, opacity, translateY, visible]);
 
   const renderGroup = (title: string, items: Notificacao[]) => {
     if (!items.length) return null;
@@ -133,15 +110,13 @@ export function NotificationsModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.overlay, { backgroundColor: theme.overlay }]}>
-        <Animated.View
-          accessibilityViewIsModal
-          style={[
-            styles.sheet,
-            { backgroundColor: theme.surface, opacity, transform: [{ translateY }] },
-          ]}
-        >
+    <MotionModal
+      visible={visible}
+      placement="bottom"
+      dismissOnBackdrop
+      onRequestClose={onClose}
+      contentStyle={[styles.sheet, { backgroundColor: theme.surface }]}
+    >
           <View style={styles.header}>
             <View style={styles.titleWrap}>
               <Bell size={18} color={theme.text} />
@@ -176,18 +151,11 @@ export function NotificationsModal({
             {renderGroup('Hoje', groups.today)}
             {renderGroup('Anteriores', groups.previous)}
           </ScrollView>
-        </Animated.View>
-      </View>
-    </Modal>
+    </MotionModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.42)',
-  },
   sheet: {
     maxHeight: '84%',
     borderTopLeftRadius: radius.xl,
@@ -213,7 +181,7 @@ const styles = StyleSheet.create({
   },
   list: { gap: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md },
   group: { gap: spacing.sm },
-  groupTitle: { fontSize: 11, fontWeight: '900', textTransform: 'uppercase' },
+  groupTitle: { fontSize: 12, fontWeight: '900', textTransform: 'uppercase' },
   item: {
     borderRadius: radius.md,
     borderWidth: 1,
@@ -224,6 +192,6 @@ const styles = StyleSheet.create({
   itemTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   itemTitle: { flex: 1, color: colors.navy, fontSize: 13, fontWeight: '900' },
   itemText: { color: colors.grayText, fontSize: 12, lineHeight: 17, marginTop: 5 },
-  itemDate: { color: colors.grayText, fontSize: 10, fontWeight: '700', marginTop: 8 },
+  itemDate: { color: colors.grayText, fontSize: 12, fontWeight: '700', marginTop: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.red },
 });

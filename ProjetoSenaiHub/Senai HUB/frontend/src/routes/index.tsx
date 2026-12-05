@@ -12,13 +12,6 @@ import { ResetPasswordPage } from '../pages/ResetPasswordPage'
 import { RequestAccessPage } from '../pages/RequestAccessPage'
 import { ApplicationHubPage } from '../pages/ApplicationHubPage'
 import { GridLayout } from '../layouts/GridLayout'
-import { GridDashboardPage } from '../pages/grid/GridDashboardPage'
-import { GridTicketsPage } from '../pages/grid/GridTicketsPage'
-import { GridTicketControlPage } from '../pages/grid/GridTicketControlPage'
-import { GridTasksPage } from '../pages/grid/GridTasksPage'
-import { GridReportsPage } from '../pages/grid/GridReportsPage'
-import { GridInventoryPage } from '../pages/grid/GridInventoryPage'
-import { GridUsersPage } from '../pages/grid/GridUsersPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { ThemesPage } from '../pages/ThemesPage'
 import { ProfilePage } from '../pages/ProfilePage'
@@ -29,33 +22,41 @@ import { ArchiveAccessRoute } from './ArchiveAccessRoute'
 import { AdminRoute } from './AdminRoute'
 import { HubUsersPage } from '../pages/hub/HubUsersPage'
 import { HubArchivePage } from '../pages/hub/HubArchivePage'
-import { ConnectOverviewPage } from '../pages/connect/ConnectOverviewPage'
-import { PeoplePage } from '../pages/connect/PeoplePage'
-import { StudentsPage } from '../pages/connect/StudentsPage'
-import { TeachersPage } from '../pages/connect/TeachersPage'
-import { ClassesPage } from '../pages/connect/ClassesPage'
-import { CoursesPage } from '../pages/connect/CoursesPage'
-import { AttendancePage } from '../pages/connect/AttendancePage'
-import { CalendarPage } from '../pages/connect/CalendarPage'
-import { AttendanceManagePage } from '../pages/connect/AttendanceManagePage'
-import { ConnectReportsPage } from '../pages/connect/ConnectReportsPage'
-import { ContractsPage } from '../pages/connect/ContractsPage'
-import { SalaryPage } from '../pages/connect/SalaryPage'
 import { AccessDeniedPage } from '../pages/AccessDeniedPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { SafeLayout } from '../components/safe/SafeLayout'
-import { SafeDashboardPage } from '../pages/safe/SafeDashboardPage'
-import { SafeStudentsPage } from '../pages/safe/SafeStudentsPage'
-import { SafeAuthorizationsPage } from '../pages/safe/SafeAuthorizationsPage'
-import { SafeApprovalsPage } from '../pages/safe/SafeApprovalsPage'
-import { SafePortariaPage } from '../pages/safe/SafePortariaPage'
-import { SafeAuthorizationDetailPage } from '../pages/safe/SafeAuthorizationDetailPage'
 import { prefetchCampusMap3DAssets } from '../utils/campusMapAssets'
 import {
   preloadGridMapPage,
   preloadLocationPage,
   preloadSpreadsheetPage,
 } from '../utils/preloadAssets'
+
+const GridTicketsPage = lazy(() => import('../pages/grid/GridTicketsPage').then((mod) => ({ default: mod.GridTicketsPage })))
+const GridTicketControlPage = lazy(() => import('../pages/grid/GridTicketControlPage').then((mod) => ({ default: mod.GridTicketControlPage })))
+const GridTasksPage = lazy(() => import('../pages/grid/GridTasksPage').then((mod) => ({ default: mod.GridTasksPage })))
+const GridReportsPage = lazy(() => import('../pages/grid/GridReportsPage').then((mod) => ({ default: mod.GridReportsPage })))
+const GridInventoryPage = lazy(() => import('../pages/grid/GridInventoryPage').then((mod) => ({ default: mod.GridInventoryPage })))
+const GridUsersPage = lazy(() => import('../pages/grid/GridUsersPage').then((mod) => ({ default: mod.GridUsersPage })))
+const PeoplePage = lazy(() => import('../pages/connect/PeoplePage').then((mod) => ({ default: mod.PeoplePage })))
+const StudentsPage = lazy(() => import('../pages/connect/StudentsPage').then((mod) => ({ default: mod.StudentsPage })))
+const TeachersPage = lazy(() => import('../pages/connect/TeachersPage').then((mod) => ({ default: mod.TeachersPage })))
+const ClassesPage = lazy(() => import('../pages/connect/ClassesPage').then((mod) => ({ default: mod.ClassesPage })))
+const CoursesPage = lazy(() => import('../pages/connect/CoursesPage').then((mod) => ({ default: mod.CoursesPage })))
+const AttendancePage = lazy(() => import('../pages/connect/AttendancePage').then((mod) => ({ default: mod.AttendancePage })))
+const CalendarPage = lazy(() => import('../pages/connect/CalendarPage').then((mod) => ({ default: mod.CalendarPage })))
+const AttendanceManagePage = lazy(() => import('../pages/connect/AttendanceManagePage').then((mod) => ({ default: mod.AttendanceManagePage })))
+const ConnectReportsPage = lazy(() => import('../pages/connect/ConnectReportsPage').then((mod) => ({ default: mod.ConnectReportsPage })))
+const ContractsPage = lazy(() => import('../pages/connect/ContractsPage').then((mod) => ({ default: mod.ContractsPage })))
+const SalaryPage = lazy(() => import('../pages/connect/SalaryPage').then((mod) => ({ default: mod.SalaryPage })))
+const GridDashboardPage = lazy(() => import('../pages/grid/GridDashboardPage').then((mod) => ({ default: mod.GridDashboardPage })))
+const ConnectOverviewPage = lazy(() => import('../pages/connect/ConnectOverviewPage').then((mod) => ({ default: mod.ConnectOverviewPage })))
+const SafeDashboardPage = lazy(() => import('../pages/safe/SafeDashboardPage').then((mod) => ({ default: mod.SafeDashboardPage })))
+const SafeStudentsPage = lazy(() => import('../pages/safe/SafeStudentsPage').then((mod) => ({ default: mod.SafeStudentsPage })))
+const SafeAuthorizationsPage = lazy(() => import('../pages/safe/SafeAuthorizationsPage').then((mod) => ({ default: mod.SafeAuthorizationsPage })))
+const SafeAuthorizationDetailPage = lazy(() => import('../pages/safe/SafeAuthorizationDetailPage').then((mod) => ({ default: mod.SafeAuthorizationDetailPage })))
+const SafeApprovalsPage = lazy(() => import('../pages/safe/SafeApprovalsPage').then((mod) => ({ default: mod.SafeApprovalsPage })))
+const SafePortariaPage = lazy(() => import('../pages/safe/SafePortariaPage').then((mod) => ({ default: mod.SafePortariaPage })))
 
 /** Suspense stays until page chunk AND campus map/Three assets are warm. */
 const LocationPage = lazy(async () => {
@@ -107,14 +108,14 @@ export function AppRoutes() {
         <Route element={<ModuleAccessRoute module="grid" />}>
         <Route element={<PermissionRoute module="grid" />}>
         <Route element={<GridLayout />}>
-          <Route path="/grid" element={<GridDashboardPage />} />
-          <Route path="/grid/chamados" element={<GridTicketsPage />} />
-          <Route path="/grid/controle" element={<GridTicketControlPage />} />
-          <Route path="/grid/tarefas" element={<GridTasksPage />} />
-          <Route path="/grid/relatorios" element={<GridReportsPage />} />
-          <Route path="/grid/estoque" element={<GridInventoryPage />} />
+          <Route path="/grid" element={<LazyPage><GridDashboardPage /></LazyPage>} />
+          <Route path="/grid/chamados" element={<LazyPage><GridTicketsPage /></LazyPage>} />
+          <Route path="/grid/controle" element={<LazyPage><GridTicketControlPage /></LazyPage>} />
+          <Route path="/grid/tarefas" element={<LazyPage><GridTasksPage /></LazyPage>} />
+          <Route path="/grid/relatorios" element={<LazyPage><GridReportsPage /></LazyPage>} />
+          <Route path="/grid/estoque" element={<LazyPage><GridInventoryPage /></LazyPage>} />
           <Route path="/grid/mapa" element={<LazyPage><GridTaskMapPage /></LazyPage>} />
-          <Route path="/grid/usuarios" element={<GridUsersPage />} />
+          <Route path="/grid/usuarios" element={<LazyPage><GridUsersPage /></LazyPage>} />
           <Route path="/grid/planilhas" element={<LazyPage><SpreadsheetHubPage module="grid" /></LazyPage>} />
         </Route>
         </Route>
@@ -123,19 +124,19 @@ export function AppRoutes() {
         <Route element={<ModuleAccessRoute module="connect" />}>
         <Route element={<PermissionRoute module="connect" />}>
         <Route element={<ConnectLayout />}>
-          <Route path="/connect" element={<ConnectOverviewPage />} />
-          <Route path="/connect/pessoas" element={<PeoplePage />} />
-          <Route path="/connect/alunos" element={<StudentsPage />} />
-          <Route path="/connect/professores" element={<TeachersPage />} />
-          <Route path="/connect/turmas" element={<ClassesPage />} />
-          <Route path="/connect/cursos" element={<CoursesPage />} />
-          <Route path="/connect/calendario" element={<CalendarPage />} />
-          <Route path="/connect/frequencia" element={<AttendancePage />} />
-          <Route path="/connect/gerenciar-frequencia" element={<AttendanceManagePage />} />
-          <Route path="/connect/relatorio" element={<ConnectReportsPage />} />
+          <Route path="/connect" element={<LazyPage><ConnectOverviewPage /></LazyPage>} />
+          <Route path="/connect/pessoas" element={<LazyPage><PeoplePage /></LazyPage>} />
+          <Route path="/connect/alunos" element={<LazyPage><StudentsPage /></LazyPage>} />
+          <Route path="/connect/professores" element={<LazyPage><TeachersPage /></LazyPage>} />
+          <Route path="/connect/turmas" element={<LazyPage><ClassesPage /></LazyPage>} />
+          <Route path="/connect/cursos" element={<LazyPage><CoursesPage /></LazyPage>} />
+          <Route path="/connect/calendario" element={<LazyPage><CalendarPage /></LazyPage>} />
+          <Route path="/connect/frequencia" element={<LazyPage><AttendancePage /></LazyPage>} />
+          <Route path="/connect/gerenciar-frequencia" element={<LazyPage><AttendanceManagePage /></LazyPage>} />
+          <Route path="/connect/relatorio" element={<LazyPage><ConnectReportsPage /></LazyPage>} />
           <Route path="/connect/localizacao" element={<LazyPage><LocationPage /></LazyPage>} />
-          <Route path="/connect/contratos/alunos" element={<ContractsPage />} />
-          <Route path="/connect/salario" element={<SalaryPage />} />
+          <Route path="/connect/contratos/alunos" element={<LazyPage><ContractsPage /></LazyPage>} />
+          <Route path="/connect/salario" element={<LazyPage><SalaryPage /></LazyPage>} />
           <Route path="/connect/planilhas" element={<LazyPage><SpreadsheetHubPage module="connect" /></LazyPage>} />
         </Route>
         </Route>
@@ -144,12 +145,12 @@ export function AppRoutes() {
         <Route element={<ModuleAccessRoute module="safe" />}>
         <Route element={<PermissionRoute module="safe" />}>
         <Route element={<SafeLayout />}>
-          <Route path="/safe" element={<SafeDashboardPage />} />
-          <Route path="/safe/alunos" element={<SafeStudentsPage />} />
-          <Route path="/safe/autorizacoes" element={<SafeAuthorizationsPage />} />
-          <Route path="/safe/autorizacoes/:id" element={<SafeAuthorizationDetailPage />} />
-          <Route path="/safe/aprovacoes" element={<SafeApprovalsPage />} />
-          <Route path="/safe/portaria" element={<SafePortariaPage />} />
+          <Route path="/safe" element={<LazyPage><SafeDashboardPage /></LazyPage>} />
+          <Route path="/safe/alunos" element={<LazyPage><SafeStudentsPage /></LazyPage>} />
+          <Route path="/safe/autorizacoes" element={<LazyPage><SafeAuthorizationsPage /></LazyPage>} />
+          <Route path="/safe/autorizacoes/:id" element={<LazyPage><SafeAuthorizationDetailPage /></LazyPage>} />
+          <Route path="/safe/aprovacoes" element={<LazyPage><SafeApprovalsPage /></LazyPage>} />
+          <Route path="/safe/portaria" element={<LazyPage><SafePortariaPage /></LazyPage>} />
         </Route>
         </Route>
         </Route>

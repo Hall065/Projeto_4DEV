@@ -13,13 +13,17 @@ if (!isSupabaseConfigured) {
   );
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+const clientUrl = isSupabaseConfigured ? supabaseUrl : 'http://127.0.0.1:54321';
+const clientKey = isSupabaseConfigured ? supabaseAnonKey : 'sb_publishable_not_configured';
+
+export const supabase = createClient(clientUrl, clientKey, {
   auth: {
     storage: supabaseAuthStorage,
     storageKey: supabaseAuthStorageKey,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    flowType: 'pkce',
   },
   db: {
     schema: 'hub',

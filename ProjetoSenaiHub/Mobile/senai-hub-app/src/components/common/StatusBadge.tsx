@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   text: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
 });

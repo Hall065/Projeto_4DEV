@@ -1,6 +1,10 @@
 import { supabase } from '@/lib/supabase';
 import { connectService } from '@/services/connect.service';
-import { createAuthUserProfile } from '@/services/user-profile.service';
+import {
+  createAuthUserProfile,
+  updateAuthUserPassword,
+  updateAuthUserProfile,
+} from '@/services/user-profile.service';
 import { uploadService } from '@/services/upload.service';
 import type { AuthSession } from '@/types/auth.types';
 import type { ContratoAluno, Empresa, FrequenciaRegistro, SalarioAluno } from '@/types/connect.types';
@@ -92,21 +96,25 @@ export async function ensureEmpresaUserAccess(empresa: EmpresaUserAccessInput): 
   const email = empresa.email?.trim().toLowerCase();
   if (!email) return null;
 
-  let userId: string | null = null;
+  let userId = await findUserIdByEmail(email);
   const senha = empresa.senha?.trim() || null;
 
-  try {
+  if (userId) {
+    if (senha) await updateAuthUserPassword(userId, senha);
+    await updateAuthUserProfile(userId, {
+      nome: empresa.responsavel_nome ?? empresa.nome,
+      tipoUsuario: 'empresa',
+      emailInstitucional: email,
+      status: 'ativo',
+    });
+  } else {
     userId = await createAuthUserProfile({
       nome: empresa.responsavel_nome ?? empresa.nome,
       email,
       senha,
       tipoUsuario: 'empresa',
       status: 'ativo',
-      allowPasswordUpdate: Boolean(senha),
     });
-  } catch (error) {
-    if (senha) throw error;
-    userId = await findUserIdByEmail(email);
   }
 
   if (!userId) return null;

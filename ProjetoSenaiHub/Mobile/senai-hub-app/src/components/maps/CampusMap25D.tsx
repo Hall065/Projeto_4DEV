@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ImageSourcePropType, LayoutChangeEvent, ViewStyle } from 'react-native';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Maximize2, Minus, Plus } from 'lucide-react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -234,7 +234,7 @@ export function CampusMap25D({ locations, selectedId, onSelect }: CampusMap25DPr
         <GestureDetector gesture={composedGesture}>
           <Animated.View style={[styles.mapPlane, animatedMapStyle]}>
             <Image source={activeFloor.source} resizeMode="cover" style={styles.mapImage} />
-            <View pointerEvents="none" style={styles.mapGrid} />
+            <View style={[styles.mapGrid, { pointerEvents: 'none' }]} />
             {pins.map((pin) => {
               const selected = pin.id === selectedId;
               return (
@@ -363,11 +363,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#C9D7E8',
     backgroundColor: colors.white,
-    shadowColor: colors.black,
-    shadowOpacity: 0.16,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 7,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 10px 14px rgba(0,0,0,0.16)' }
+      : { shadowColor: colors.black, shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 10 }, elevation: 7 }),
   },
   mapImage: {
     ...StyleSheet.absoluteFillObject,
@@ -395,11 +393,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.black,
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 3px 8px rgba(0,0,0,0.08)' }
+      : { shadowColor: colors.black, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 }),
   },
   pinWrap: {
     position: 'absolute',
@@ -421,11 +417,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     marginBottom: 4,
-    shadowColor: colors.black,
-    shadowOpacity: 0.12,
-    shadowRadius: 9,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 4px 9px rgba(0,0,0,0.12)' }
+      : { shadowColor: colors.black, shadowOpacity: 0.12, shadowRadius: 9, shadowOffset: { width: 0, height: 4 }, elevation: 4 }),
   },
   pinLabelText: {
     color: colors.navy,
@@ -440,11 +434,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.black,
-    shadowOpacity: 0.16,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 4px 8px rgba(0,0,0,0.16)' }
+      : { shadowColor: colors.black, shadowOpacity: 0.16, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 5 }),
   },
   pinHeadSelected: {
     width: 38,

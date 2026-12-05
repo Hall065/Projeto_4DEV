@@ -10,6 +10,7 @@ export interface ChartDatum {
 export interface TimeSeriesDatum {
   label: string;
   value: number;
+  dateKey?: string;
   color?: string;
   meta?: string;
 }

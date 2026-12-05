@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
   View,
 } from 'react-native';
@@ -86,7 +87,7 @@ export function StaggerList({ children, enabled = true, limit = 6, style }: Stag
 interface CountUpProps {
   value: number;
   format?: (value: number) => string;
-  style?: StyleProp<ViewStyle>;
+  style?: StyleProp<TextStyle>;
 }
 
 export function CountUp({ value, format = (current) => String(current), style }: CountUpProps) {
@@ -125,10 +126,15 @@ export function CountUp({ value, format = (current) => String(current), style }:
     };
   }, [progress, shouldAnimate, value]);
 
-  return <Text style={style as never}>{format(displayedValue)}</Text>;
+  return <Text style={style}>{format(displayedValue)}</Text>;
 }
 
-export function SkeletonListRow() {
+interface SkeletonListRowProps {
+  withAvatar?: boolean;
+  withAction?: boolean;
+}
+
+export function SkeletonListRow({ withAvatar = true, withAction = true }: SkeletonListRowProps = {}) {
   const theme = useThemeColors();
   const { shouldAnimate } = useMotionPreference();
   const pulse = useRef(new Animated.Value(shouldAnimate ? 0.42 : 0.72)).current;
@@ -151,11 +157,20 @@ export function SkeletonListRow() {
 
   return (
     <View style={[styles.skeletonRow, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-      <Animated.View style={[styles.avatar, { opacity: pulse, backgroundColor: theme.surfaceSoft }]} />
+      {withAvatar ? <Animated.View style={[styles.avatar, { opacity: pulse, backgroundColor: theme.surfaceSoft }]} /> : null}
       <View style={styles.copy}>
         <Animated.View style={[styles.line, { opacity: pulse, backgroundColor: theme.surfaceSoft }]} />
         <Animated.View style={[styles.shortLine, { opacity: pulse, backgroundColor: theme.surfaceSoft }]} />
       </View>
+      {withAction ? <Animated.View style={[styles.action, { opacity: pulse, backgroundColor: theme.surfaceSoft }]} /> : null}
+    </View>
+  );
+}
+
+export function SkeletonList({ count = 3 }: { count?: number }) {
+  return (
+    <View accessibilityRole="progressbar" style={styles.skeletonList}>
+      {Array.from({ length: count }).map((_, index) => <SkeletonListRow key={index} />)}
     </View>
   );
 }
@@ -183,5 +198,7 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: 8 },
   line: { height: 12, borderRadius: 6, width: '78%' },
   shortLine: { height: 10, borderRadius: 5, width: '48%' },
+  action: { width: 32, height: 32, borderRadius: 10 },
+  skeletonList: { gap: 10 },
   chart: { gap: 10 },
 });

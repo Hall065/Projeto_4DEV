@@ -15,8 +15,10 @@ import {
 } from 'react-native';
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react-native';
 import { AnimataPressable } from '@/components/common/AnimataPrimitives';
-import { AppButton, FeedbackMessage } from '@/components/common/VisualPrimitives';
-import { DEV_TEST_ACCOUNT } from '@/constants/dev-test-account';
+import { Reveal } from '@/components/common/MotionPrimitives';
+import { StatusButton } from '@/components/common/StatusButton';
+import { FeedbackMessage } from '@/components/common/VisualPrimitives';
+import { DEV_TEST_ACCOUNT, hasDevTestAccount } from '@/constants/dev-test-account';
 import { colors } from '@/constants/colors';
 import { isSupabaseConfigured } from '@/lib/supabase-config';
 import { getPostLoginRoute as resolvePostLoginRoute } from '@/lib/permissions';
@@ -66,16 +68,13 @@ export default function LoginScreen() {
   };
 
   const onSubmit = async (data: LoginFormData) => {
-    console.log('[Login] Iniciando tentativa para:', data.email);
     setError(null);
     try {
       const err = await login(data.email, data.password);
       if (err) {
-        console.warn('[Login] Falha:', err);
         setError(err);
         return;
       }
-      console.log('[Login] Sucesso! Redirecionando para a area correta');
       router.replace(getLoginRedirectRoute() as never);
     } catch (e: any) {
       console.error('[Login] Erro inesperado:', e);
@@ -93,16 +92,19 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <ImageBackground
-          source={circuitBg}
-          style={styles.hero}
-          imageStyle={styles.heroImage}
-        >
-          <Image source={hubLoginLogo} style={styles.logo} resizeMode="contain" />
-        </ImageBackground>
+        <Reveal>
+          <ImageBackground
+            source={circuitBg}
+            style={styles.hero}
+            resizeMode="cover"
+          >
+            <Image source={hubLoginLogo} style={styles.logo} resizeMode="contain" />
+          </ImageBackground>
+        </Reveal>
 
         <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
-          <Text style={[styles.title, { color: theme.text }]}>{t('Acesse sua conta')}</Text>
+          <Reveal delay={80}>
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t('Acesse sua conta')}</Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>{t('Informe seu e-mail e senha para continuar.')}</Text>
 
           {__DEV__ && !isSupabaseConfigured ? (
@@ -121,6 +123,10 @@ export default function LoginScreen() {
                   <Mail size={17} color={theme.textMuted} />
                   <TextInput
                     style={[styles.input, { color: theme.text }]}
+                    accessibilityLabel={t('E-mail')}
+                    aria-label={Platform.OS === 'web' ? t('E-mail') : undefined}
+                    aria-describedby={Platform.OS === 'web' && fieldError ? 'login-email-error' : undefined}
+                    aria-invalid={Platform.OS === 'web' && fieldError ? true : undefined}
                     placeholder={t("seu@email.com")}
                     placeholderTextColor={theme.textSubtle}
                     autoCapitalize="none"
@@ -129,7 +135,11 @@ export default function LoginScreen() {
                     onChangeText={onChange}
                   />
                 </View>
-                {fieldError ? <Text style={styles.fieldError}>{fieldError.message}</Text> : null}
+                {fieldError ? (
+                  <Text nativeID="login-email-error" accessibilityRole={Platform.OS === 'web' ? 'alert' : undefined} accessibilityLiveRegion="polite" style={styles.fieldError}>
+                    {fieldError.message}
+                  </Text>
+                ) : null}
               </View>
             )}
           />
@@ -144,13 +154,24 @@ export default function LoginScreen() {
                   <Lock size={17} color={theme.textMuted} />
                   <TextInput
                     style={[styles.input, { color: theme.text }]}
+                    accessibilityLabel={t('Senha')}
+                    aria-label={Platform.OS === 'web' ? t('Senha') : undefined}
+                    aria-describedby={Platform.OS === 'web' && fieldError ? 'login-password-error' : undefined}
+                    aria-invalid={Platform.OS === 'web' && fieldError ? true : undefined}
                     placeholder={t("••••••••")}
                     placeholderTextColor={theme.textSubtle}
                     secureTextEntry={!showPassword}
                     value={value}
                     onChangeText={onChange}
                   />
-                  <AnimataPressable haptic={false} style={styles.eyeButton} onPress={() => setShowPassword(!showPassword)}>
+                  <AnimataPressable
+                    haptic={false}
+                    style={styles.eyeButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(showPassword ? 'Ocultar senha' : 'Mostrar senha')}
+                    aria-label={Platform.OS === 'web' ? t(showPassword ? 'Ocultar senha' : 'Mostrar senha') : undefined}
+                    onPress={() => setShowPassword(!showPassword)}
+                  >
                     {showPassword ? (
                       <EyeOff size={17} color={theme.textMuted} />
                     ) : (
@@ -158,7 +179,11 @@ export default function LoginScreen() {
                     )}
                   </AnimataPressable>
                 </View>
-                {fieldError ? <Text style={styles.fieldError}>{fieldError.message}</Text> : null}
+                {fieldError ? (
+                  <Text nativeID="login-password-error" accessibilityRole={Platform.OS === 'web' ? 'alert' : undefined} accessibilityLiveRegion="polite" style={styles.fieldError}>
+                    {fieldError.message}
+                  </Text>
+                ) : null}
               </View>
             )}
           />
@@ -171,11 +196,21 @@ export default function LoginScreen() {
 
           {error ? <FeedbackMessage variant="danger" message={error} /> : null}
 
-          <AppButton label="Entrar" accent={colors.red} onPress={handleSubmit(onSubmit)} loading={isLoading} />
+          <StatusButton
+            label="Entrar"
+            loadingLabel="Entrar"
+            errorLabel="Entrar"
+            status={isLoading ? 'loading' : error ? 'error' : 'idle'}
+            accent={colors.red}
+            onPress={handleSubmit(onSubmit)}
+          />
 
-          <AnimataPressable style={styles.testAccess} onPress={handleBypass} disabled={isLoading}>
-            <Text style={[styles.testAccessText, { color: theme.text }]}>{t('Acesso rápido para demonstração')}</Text>
-          </AnimataPressable>
+          {__DEV__ && hasDevTestAccount ? (
+            <AnimataPressable style={styles.testAccess} onPress={handleBypass} disabled={isLoading}>
+              <Text style={[styles.testAccessText, { color: theme.text }]}>{t('Acesso rápido para demonstração')}</Text>
+            </AnimataPressable>
+          ) : null}
+          </Reveal>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -193,7 +228,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 48,
     paddingTop: 30,
   },
-  heroImage: { resizeMode: 'cover' },
   logo: { width: '92%', height: 110 },
   sheet: {
     flex: 1,
@@ -233,7 +267,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  fieldError: { color: colors.red, fontSize: 11, marginTop: 5 },
+  fieldError: { color: colors.red, fontSize: 12, marginTop: 5 },
   forgotRow: { alignItems: 'flex-start', marginTop: -2, marginBottom: 12 },
   link: {
     color: colors.blue,
@@ -254,5 +288,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.panelSoft,
   },
   devButtonText: { color: colors.navy, fontWeight: '800', fontSize: 13 },
-  devHint: { marginTop: 4, fontSize: 11, color: colors.grayText },
+  devHint: { marginTop: 4, fontSize: 12, color: colors.grayText },
 });

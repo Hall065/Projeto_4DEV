@@ -1,10 +1,10 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import * as XLSX from 'xlsx';
 import { Platform } from 'react-native';
+import type { SpreadsheetRow } from '@/lib/spreadsheet-export';
 
-export type ExportRow = Record<string, string | number | boolean | null | undefined>;
+export type ExportRow = SpreadsheetRow;
 
 function sanitizeFileName(name: string) {
   return name
@@ -89,6 +89,22 @@ function downloadBlobWeb(blob: Blob, fileName: string) {
   return fileName;
 }
 
+function blobToBase64(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Nao foi possivel preparar a planilha para gravacao.'));
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result !== 'string') {
+        reject(new Error('Formato de planilha inesperado.'));
+        return;
+      }
+      resolve(result.slice(result.indexOf(',') + 1));
+    };
+    reader.readAsDataURL(blob);
+  });
+}
+
 async function shareFile(uri: string, mimeType: string, dialogTitle: string) {
   const available = await Sharing.isAvailableAsync();
   if (!available) return uri;
@@ -117,24 +133,17 @@ export const exportService = {
   },
 
   async exportarExcel(dados: ExportRow[], nomeArquivo: string) {
-    const ws = XLSX.utils.json_to_sheet(dados.length ? dados : [{ mensagem: 'Nenhum dado encontrado.' }]);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Dados');
     const fileName = `${sanitizeFileName(nomeArquivo)}.xlsx`;
+    const { createSpreadsheetBlob } = await import('@/lib/spreadsheet-export');
+    const workbook = await createSpreadsheetBlob(dados);
 
     if (Platform.OS === 'web') {
-      const wbout = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as BlobPart;
-      return downloadBlobWeb(
-        new Blob([wbout], {
-          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        }),
-        fileName
-      );
+      return downloadBlobWeb(workbook, fileName);
     }
 
-    const wbout = XLSX.write(wb, { type: 'base64', bookType: 'xlsx' });
+    const workbookBase64 = await blobToBase64(workbook);
     const uri = `${FileSystem.documentDirectory}${fileName}`;
-    await FileSystem.writeAsStringAsync(uri, wbout, {
+    await FileSystem.writeAsStringAsync(uri, workbookBase64, {
       encoding: FileSystem.EncodingType.Base64,
     });
     return shareFile(

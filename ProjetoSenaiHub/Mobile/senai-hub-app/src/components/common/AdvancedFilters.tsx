@@ -38,12 +38,15 @@ export function AdvancedFilterPanel({
       <AnimatedPressable
         accessibilityRole="button"
         accessibilityLabel={t("Filtros avancados")}
+        accessibilityHint={expanded ? t('Toque para recolher os filtros') : t('Toque para expandir os filtros')}
         accessibilityState={{ expanded }}
         onPress={() => setExpanded((current) => !current)}
         style={styles.header}
       >
         <View style={styles.headerCopy}>
-          <SlidersHorizontal size={18} color={colors.primary} />
+          <View style={styles.headerIcon}>
+            <SlidersHorizontal size={18} color={colors.primary} />
+          </View>
           <View>
             <Text style={[styles.title, { color: theme.text }]}>{t("Filtros avancados")}</Text>
             <Text style={[styles.summary, { color: theme.textMuted }]}>
@@ -159,8 +162,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   headerCopy: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  title: { fontSize: 14, fontWeight: '900' },
-  summary: { marginTop: 2, fontSize: 11, fontWeight: '700' },
+  headerIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#EDF3FF', alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 15, fontWeight: '900', letterSpacing: -0.2 },
+  summary: { marginTop: 2, fontSize: 12, fontWeight: '700' },
   body: { borderTopWidth: 1, marginTop: spacing.md, paddingTop: spacing.md, gap: spacing.md },
   field: { gap: spacing.xs },
   fieldLabel: { fontSize: 12, fontWeight: '900' },
@@ -172,7 +176,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
   },
-  choiceText: { fontSize: 11, fontWeight: '800' },
+  choiceText: { fontSize: 12, fontWeight: '800' },
   input: {
     minHeight: touchTarget.min,
     borderWidth: 1,

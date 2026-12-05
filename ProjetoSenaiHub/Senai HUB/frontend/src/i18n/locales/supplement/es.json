@@ -1077,6 +1077,10 @@
     "shared": {
       "loadingData": "Cargando datos...",
       "pagination": "Mostrando {{from}} a {{to}} de {{total}} registros",
+      "paginationNavigation": "Navegación de páginas",
+      "previousPage": "Página anterior",
+      "nextPage": "Página siguiente",
+      "goToPage": "Ir a la página {{page}}",
       "noAttendanceRecords": "Sin registros de frecuencia aún.",
       "present": "Presentes ({{pct}}%)",
       "justified": "Faltas justificadas ({{pct}}%)",

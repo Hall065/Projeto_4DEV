@@ -1,20 +1,20 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ShieldCheck, UserCheck, UserPlus, Users } from 'lucide-react-native';
 import { CrudModal, type CrudField } from '@/components/common/CrudModal';
 import { AdvancedFilterPanel, FilterChoice, FilterTextField } from '@/components/common/AdvancedFilters';
-import { FeedbackMessage, ListRow, MetricTile, SearchField, SurfaceCard } from '@/components/common/VisualPrimitives';
-import { ModuleScreen } from '@/components/screens/ModuleScreen';
+import { ListRow, MetricTile, SearchField } from '@/components/common/VisualPrimitives';
+import { ModuleListScreen } from '@/components/screens/ModuleListScreen';
 import { colors, gridTheme } from '@/constants/colors';
 import { USER_ROLE_OPTIONS, USER_STATUS_OPTIONS } from '@/constants/form-options';
 import { useCrudResource } from '@/hooks/useCrudResource';
-import { useThemeColors } from '@/hooks/useThemeColors';
 import { isMaintenanceRole } from '@/lib/permissions';
 import { gridService } from '@/services/grid.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { HubUsuario } from '@/types/auth.types';
 import { normalizeDateToIso } from '@/utils/formatters';
 import { useI18n } from '@/hooks/useI18n';
+import { canManageIdentityRole, getManageableIdentityRoles } from '@/lib/identity-authorization';
 
 const EMPTY_FILTERS = { role: '', status: '', createdFrom: '', createdTo: '', updatedFrom: '', updatedTo: '' };
 
@@ -30,17 +30,17 @@ const GRID_USER_ROLE_OPTIONS = USER_ROLE_OPTIONS.filter((option) =>
   ['grid_funcionario', 'grid_chefe', 'manutencao', 'gerente_manutencao'].includes(option.value)
 );
 
-function getFields(managerOnly: boolean): CrudField[] {
+function getFields(roleOptions: typeof USER_ROLE_OPTIONS): CrudField[] {
   return [
   { name: 'foto_uri', label: 'Foto de perfil', type: 'image' },
   { name: 'nome', label: 'Nome completo', required: true },
   { name: 'email_institucional', label: 'E-mail institucional', required: true, keyboardType: 'email-address' },
-  { name: 'senha', label: 'Senha inicial', placeholder: 'Senai@123456', secureTextEntry: true },
+  { name: 'senha', label: 'Senha inicial (opcional)', placeholder: 'Minimo de 12 caracteres ou convite por e-mail', secureTextEntry: true },
   {
     name: 'tipo',
     label: 'Perfil',
     required: true,
-    options: managerOnly ? GRID_USER_ROLE_OPTIONS.filter((option) => option.value === 'grid_funcionario') : GRID_USER_ROLE_OPTIONS,
+    options: roleOptions,
   },
   { name: 'telefone', label: 'Telefone', placeholder: '(19) 98999-9999', mask: 'phone' },
   { name: 'cpf', label: 'CPF', placeholder: '111.111.111-11', mask: 'cpf' },
@@ -67,7 +67,6 @@ function formValues(usuario: HubUsuario): Record<string, string> {
 
 export default function UsuariosGridScreen() {
   const { t } = useI18n();
-  const theme = useThemeColors();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<HubUsuario | null>(null);
   const [search, setSearch] = useState('');
@@ -76,7 +75,9 @@ export default function UsuariosGridScreen() {
   const [filterError, setFilterError] = useState<string | null>(null);
   const role = useAuthStore((s) => s.session?.perfil?.tipo);
   const managerOnly = role === 'gerente_manutencao' || role === 'grid_chefe';
-  const fields = getFields(managerOnly);
+  const manageableRoles = new Set(getManageableIdentityRoles(role));
+  const manageableGridRoleOptions = GRID_USER_ROLE_OPTIONS.filter((option) => manageableRoles.has(option.value as never));
+  const fields = getFields(manageableGridRoleOptions);
   const { items, loading, submitting, error, createItem, updateItem, deleteItem } =
     useCrudResource<HubUsuario, Record<string, string>>({
       load: gridService.listMaintenanceUsuarios,
@@ -124,77 +125,52 @@ export default function UsuariosGridScreen() {
 
   return (
     <>
-      <ModuleScreen
-      analysis={{ datasets: { usuarios: filtered }, filters: { search, ...appliedFilters }, error }}
+      <ModuleListScreen
+        analysis={{ datasets: { usuarios: filtered }, filters: { search, ...appliedFilters }, error }}
         kicker="SENAI Grid"
         title="Usuários"
         description="Controle de acesso da equipe interna do Grid."
         isLoading={loading}
-        actionLabel="+ Novo usuário"
-        onActionPress={() => {
+        actionLabel={manageableGridRoleOptions.length > 0 ? '+ Novo usuário' : undefined}
+        onActionPress={manageableGridRoleOptions.length > 0 ? () => {
           setEditing(null);
           setModalOpen(true);
-        }}
-      >
-        <View style={styles.metricGrid}>
-          <MetricTile label="Usuários ativos" value={visibleItems.filter((u) => u.status === 'ativo').length} accent={gridTheme.accent} icon={<Users size={16} color={gridTheme.accent} />} style={styles.metric} />
-          <MetricTile label="Manutenção" value={visibleItems.filter((u) => `${u.tipo}`.includes('manutencao')).length} accent={colors.blue} icon={<UserCheck size={16} color={colors.blue} />} style={styles.metric} />
-          <MetricTile label="Gerentes" value={visibleItems.filter((u) => u.tipo === 'gerente_manutencao').length} accent={colors.red} icon={<ShieldCheck size={16} color={colors.red} />} style={styles.metric} />
-          <MetricTile label="Total" value={visibleItems.length} accent={colors.orange} icon={<UserPlus size={16} color={colors.orange} />} style={styles.metric} />
-        </View>
-
-        <SearchField placeholder={t("Buscar usuário, e-mail, cargo ou permissão...")} value={search} onChangeText={setSearch} />
-
-        <AdvancedFilterPanel
-          resultCount={filtered.length}
-          activeCount={Object.values(appliedFilters).filter(Boolean).length}
-          error={filterError}
-          onApply={applyFilters}
-          onClear={() => {
-            setDraftFilters(EMPTY_FILTERS);
-            setAppliedFilters(EMPTY_FILTERS);
-            setFilterError(null);
-          }}
-        >
-          <FilterChoice label="Papel" value={draftFilters.role} options={roleFilterOptions} onChange={(roleValue) => setDraftFilters((current) => ({ ...current, role: roleValue }))} />
-          <FilterChoice label="Status" value={draftFilters.status} options={USER_STATUS_OPTIONS} onChange={(status) => setDraftFilters((current) => ({ ...current, status }))} />
-          <FilterTextField label="Criado a partir de" value={draftFilters.createdFrom} placeholder={t("DD/MM/AAAA")} keyboardType="numeric" onChangeText={(createdFrom) => setDraftFilters((current) => ({ ...current, createdFrom }))} />
-          <FilterTextField label="Criado ate" value={draftFilters.createdTo} placeholder={t("DD/MM/AAAA")} keyboardType="numeric" onChangeText={(createdTo) => setDraftFilters((current) => ({ ...current, createdTo }))} />
-          <FilterTextField label="Atualizado a partir de" value={draftFilters.updatedFrom} placeholder={t("DD/MM/AAAA")} keyboardType="numeric" onChangeText={(updatedFrom) => setDraftFilters((current) => ({ ...current, updatedFrom }))} />
-          <FilterTextField label="Atualizado ate" value={draftFilters.updatedTo} placeholder={t("DD/MM/AAAA")} keyboardType="numeric" onChangeText={(updatedTo) => setDraftFilters((current) => ({ ...current, updatedTo }))} />
-        </AdvancedFilterPanel>
-
-        <SurfaceCard title="Equipe cadastrada" subtitle="Usuários internos e níveis de acesso">
-          {error ? <FeedbackMessage variant="danger" message={error} /> : null}
-          {filtered.length === 0 ? (
-            <Text style={[styles.empty, { color: theme.textMuted }]}>{t("Nenhum usuário encontrado.")}</Text>
-          ) : null}
-          {filtered.map((usuario) => (
-            <ListRow
-              key={usuario.id}
-              title={usuario.nome}
-              subtitle={`${usuario.tipo} • ${usuario.email_institucional}`}
-              badge={usuario.status}
-              badgeVariant={usuario.status === 'ativo' ? 'success' : 'neutral'}
-              meta="BD"
-              initials={initials(usuario.nome)}
-              imageUri={usuario.foto_url}
-              accent={isMaintenanceRole(usuario.tipo) ? colors.blue : colors.red}
-              onEdit={() => {
-                setEditing(usuario);
-                setModalOpen(true);
-              }}
-              onDelete={() => deleteItem(usuario.id, usuario.nome)}
-            />
-          ))}
-        </SurfaceCard>
-      </ModuleScreen>
+        } : undefined}
+        data={filtered}
+        keyExtractor={(usuario) => usuario.id}
+        listTitle="Equipe cadastrada"
+        listSubtitle="Usuários internos e níveis de acesso"
+        listError={error}
+        emptyTitle="Nenhum usuário encontrado."
+        header={(
+          <>
+            <View style={styles.metricGrid}>
+              <MetricTile label="Usuários ativos" value={visibleItems.filter((u) => u.status === 'ativo').length} accent={gridTheme.accent} icon={<Users size={16} color={gridTheme.accent} />} style={styles.metric} />
+              <MetricTile label="Manutenção" value={visibleItems.filter((u) => `${u.tipo}`.includes('manutencao')).length} accent={colors.blue} icon={<UserCheck size={16} color={colors.blue} />} style={styles.metric} />
+              <MetricTile label="Gerentes" value={visibleItems.filter((u) => u.tipo === 'gerente_manutencao').length} accent={colors.red} icon={<ShieldCheck size={16} color={colors.red} />} style={styles.metric} />
+              <MetricTile label="Total" value={visibleItems.length} accent={colors.orange} icon={<UserPlus size={16} color={colors.orange} />} style={styles.metric} />
+            </View>
+            <SearchField placeholder={t("Buscar usuário, e-mail, cargo ou permissão...")} value={search} onChangeText={setSearch} />
+            <AdvancedFilterPanel resultCount={filtered.length} activeCount={Object.values(appliedFilters).filter(Boolean).length} error={filterError} onApply={applyFilters} onClear={() => { setDraftFilters(EMPTY_FILTERS); setAppliedFilters(EMPTY_FILTERS); setFilterError(null); }}>
+              <FilterChoice label="Papel" value={draftFilters.role} options={roleFilterOptions} onChange={(roleValue) => setDraftFilters((current) => ({ ...current, role: roleValue }))} />
+              <FilterChoice label="Status" value={draftFilters.status} options={USER_STATUS_OPTIONS} onChange={(status) => setDraftFilters((current) => ({ ...current, status }))} />
+              <FilterTextField label="Criado a partir de" value={draftFilters.createdFrom} placeholder={t("DD/MM/AAAA")} keyboardType="numeric" onChangeText={(createdFrom) => setDraftFilters((current) => ({ ...current, createdFrom }))} />
+              <FilterTextField label="Criado ate" value={draftFilters.createdTo} placeholder={t("DD/MM/AAAA")} keyboardType="numeric" onChangeText={(createdTo) => setDraftFilters((current) => ({ ...current, createdTo }))} />
+              <FilterTextField label="Atualizado a partir de" value={draftFilters.updatedFrom} placeholder={t("DD/MM/AAAA")} keyboardType="numeric" onChangeText={(updatedFrom) => setDraftFilters((current) => ({ ...current, updatedFrom }))} />
+              <FilterTextField label="Atualizado ate" value={draftFilters.updatedTo} placeholder={t("DD/MM/AAAA")} keyboardType="numeric" onChangeText={(updatedTo) => setDraftFilters((current) => ({ ...current, updatedTo }))} />
+            </AdvancedFilterPanel>
+          </>
+        )}
+        renderItem={({ item: usuario }) => (
+          <ListRow title={usuario.nome} subtitle={`${usuario.tipo} • ${usuario.email_institucional}`} badge={usuario.status} badgeVariant={usuario.status === 'ativo' ? 'success' : 'neutral'} meta="BD" initials={initials(usuario.nome)} imageUri={usuario.foto_url} accent={isMaintenanceRole(usuario.tipo) ? colors.blue : colors.red} onEdit={canManageIdentityRole(role, usuario.tipo) ? () => { setEditing(usuario); setModalOpen(true); } : undefined} onDelete={canManageIdentityRole(role, usuario.tipo) ? () => deleteItem(usuario.id, usuario.nome) : undefined} />
+        )}
+      />
 
       <CrudModal
         visible={modalOpen}
         title={editing ? 'Editar usuário' : 'Novo usuário'}
         fields={fields}
-        initialValues={editing ? formValues(editing) : { tipo: 'grid_funcionario', status: 'ativo' }}
+        initialValues={editing ? formValues(editing) : { tipo: manageableGridRoleOptions[0]?.value ?? '', status: 'ativo' }}
         isSubmitting={submitting}
         submitLabel={editing ? 'Salvar alterações' : 'Criar usuário'}
         onClose={() => setModalOpen(false)}
@@ -211,6 +187,5 @@ export default function UsuariosGridScreen() {
 const styles = StyleSheet.create({
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
   metric: { width: '48%' },
-  empty: { fontSize: 12, fontWeight: '700' },
   error: { color: colors.red, fontSize: 12, fontWeight: '700', marginBottom: 8 },
 });

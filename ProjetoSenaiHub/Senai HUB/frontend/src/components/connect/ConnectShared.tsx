@@ -270,9 +270,10 @@ export function ConnectPagination({
           total: meta.total,
         })}
       </p>
-      <div className="flex items-center gap-1">
+      <nav aria-label={t('connect.shared.paginationNavigation')} className="flex items-center gap-1">
         <button
           type="button"
+          aria-label={t('connect.shared.previousPage')}
           disabled={meta.current_page <= 1}
           onClick={() => onPageChange(meta.current_page - 1)}
           className="rounded-lg border border-hub-border p-2 disabled:opacity-40"
@@ -283,6 +284,8 @@ export function ConnectPagination({
           <button
             key={page}
             type="button"
+            aria-label={t('connect.shared.goToPage', { page })}
+            aria-current={page === meta.current_page ? 'page' : undefined}
             onClick={() => onPageChange(page)}
             className={`min-w-[36px] rounded-lg px-3 py-1.5 ${
               page === meta.current_page ? 'bg-hub-red text-white' : 'border border-hub-border hover:bg-hub-bg'
@@ -293,13 +296,14 @@ export function ConnectPagination({
         ))}
         <button
           type="button"
+          aria-label={t('connect.shared.nextPage')}
           disabled={meta.current_page >= meta.last_page}
           onClick={() => onPageChange(meta.current_page + 1)}
           className="rounded-lg border border-hub-border p-2 disabled:opacity-40"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
-      </div>
+      </nav>
     </div>
   )
 }
@@ -337,17 +341,14 @@ export function PrimaryButton({
   onClick,
   type = 'button',
   disabled,
-}: {
-  children: React.ReactNode
-  onClick?: () => void
-  type?: 'button' | 'submit'
-  disabled?: boolean
-}) {
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { children: React.ReactNode }) {
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
+      {...props}
       className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-hub-red px-5 text-sm font-semibold text-white transition hover:bg-hub-red-hover disabled:cursor-not-allowed disabled:opacity-60"
     >
       {children}
@@ -360,17 +361,14 @@ export function OutlineButton({
   onClick,
   type = 'button',
   disabled,
-}: {
-  children: React.ReactNode
-  onClick?: () => void
-  type?: 'button' | 'submit'
-  disabled?: boolean
-}) {
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { children: React.ReactNode }) {
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
+      {...props}
       className="glass-input inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium text-hub-text transition hover:bg-hub-bg disabled:cursor-not-allowed disabled:opacity-60"
     >
       {children}

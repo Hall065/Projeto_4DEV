@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AlertTriangle, DollarSign, Package, Warehouse } from 'lucide-react-native';
 import { CrudModal, type CrudField, type CrudOption } from '@/components/common/CrudModal';
 import { AdvancedFilterPanel, FilterChoice, FilterTextField } from '@/components/common/AdvancedFilters';
-import { FeedbackMessage, ListRow, MetricTile, SearchField, SurfaceCard } from '@/components/common/VisualPrimitives';
-import { ModuleScreen } from '@/components/screens/ModuleScreen';
+import { ListRow, MetricTile, SearchField } from '@/components/common/VisualPrimitives';
+import { ModuleListScreen } from '@/components/screens/ModuleListScreen';
 import { colors, gridTheme } from '@/constants/colors';
 import { ESTOQUE_STATUS_OPTIONS } from '@/constants/form-options';
 import { useCrudResource } from '@/hooks/useCrudResource';
 import { useSelectOptions } from '@/hooks/useSelectOptions';
-import { useThemeColors } from '@/hooks/useThemeColors';
 import { gridService } from '@/services/grid.service';
 import type { ItemEstoque } from '@/types/grid.types';
 import { normalizeDecimalInput } from '@/utils/formatters';
@@ -79,7 +78,6 @@ function formValues(item: ItemEstoque): Record<string, string> {
 
 export default function EstoqueScreen() {
   const { t } = useI18n();
-  const theme = useThemeColors();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ItemEstoque | null>(null);
   const [search, setSearch] = useState('');
@@ -141,8 +139,8 @@ export default function EstoqueScreen() {
 
   return (
     <>
-      <ModuleScreen
-      analysis={{ datasets: { estoque: filtered }, filters: { search, ...appliedFilters }, error }}
+      <ModuleListScreen
+        analysis={{ datasets: { estoque: filtered }, filters: { search, ...appliedFilters }, error }}
         kicker="SENAI Grid"
         title="Estoque"
         description="Controle de itens, reservas e movimentações."
@@ -152,63 +150,39 @@ export default function EstoqueScreen() {
           setEditing(null);
           setModalOpen(true);
         }}
-      >
-        <View style={styles.metricGrid}>
-          <MetricTile label="Total de itens" value={items.length} accent={gridTheme.accent} icon={<Package size={16} color={gridTheme.accent} />} style={styles.metric} />
-          <MetricTile label="Valor em estoque" value={`R$ ${Math.round(totalValue).toLocaleString('pt-BR')}`} accent={colors.blue} icon={<DollarSign size={16} color={colors.blue} />} style={styles.metric} />
-          <MetricTile label="Indisponiveis" value={items.filter((i) => i.status === 'indisponivel').length} accent={colors.red} icon={<AlertTriangle size={16} color={colors.red} />} style={styles.metric} />
-          <MetricTile label="Distribuidoras" value={new Set(items.map(i => i.empresa_distribuidora).filter(Boolean)).size} accent={colors.purple} icon={<Warehouse size={16} color={colors.purple} />} style={styles.metric} />
-        </View>
-
-        <SearchField placeholder={t("Buscar por item, código ou categoria...")} value={search} onChangeText={setSearch} />
-
-        <AdvancedFilterPanel
-          resultCount={filtered.length}
-          activeCount={Object.values(appliedFilters).filter(Boolean).length}
-          error={filterError}
-          onApply={applyFilters}
-          onClear={() => {
-            setDraftFilters(EMPTY_FILTERS);
-            setAppliedFilters(EMPTY_FILTERS);
-            setFilterError(null);
-          }}
-        >
-          <FilterChoice label="Categoria" value={draftFilters.categoriaId} options={options.categorias ?? []} onChange={(categoriaId) => setDraftFilters((current) => ({ ...current, categoriaId }))} />
-          <FilterChoice label="Fornecedor" value={draftFilters.fornecedorId} options={options.fornecedores ?? []} onChange={(fornecedorId) => setDraftFilters((current) => ({ ...current, fornecedorId }))} />
-          <FilterChoice label="Status" value={draftFilters.status} options={ESTOQUE_STATUS_OPTIONS} onChange={(status) => setDraftFilters((current) => ({ ...current, status }))} />
-          <FilterChoice label="Distribuidora" value={draftFilters.distribuidora} options={distribuidoraOptions} onChange={(distribuidora) => setDraftFilters((current) => ({ ...current, distribuidora }))} />
-          <FilterChoice label="Estoque baixo" value={draftFilters.estoqueBaixo} options={[{ value: 'sim', label: 'Sim' }, { value: 'nao', label: 'Nao' }]} onChange={(estoqueBaixo) => setDraftFilters((current) => ({ ...current, estoqueBaixo }))} />
-          <FilterTextField label="Localizacao contem" value={draftFilters.localizacao} placeholder={t("Sala ou prateleira")} onChangeText={(localizacao) => setDraftFilters((current) => ({ ...current, localizacao }))} />
-          <FilterTextField label="Custo minimo" value={draftFilters.custoMin} placeholder={t("0,00")} keyboardType="decimal-pad" onChangeText={(custoMin) => setDraftFilters((current) => ({ ...current, custoMin }))} />
-          <FilterTextField label="Custo maximo" value={draftFilters.custoMax} placeholder={t("0,00")} keyboardType="decimal-pad" onChangeText={(custoMax) => setDraftFilters((current) => ({ ...current, custoMax }))} />
-          <FilterTextField label="Quantidade minima" value={draftFilters.quantidadeMin} placeholder={t("0")} keyboardType="numeric" onChangeText={(quantidadeMin) => setDraftFilters((current) => ({ ...current, quantidadeMin }))} />
-          <FilterTextField label="Quantidade maxima" value={draftFilters.quantidadeMax} placeholder={t("0")} keyboardType="numeric" onChangeText={(quantidadeMax) => setDraftFilters((current) => ({ ...current, quantidadeMax }))} />
-        </AdvancedFilterPanel>
-
-        <SurfaceCard title="Itens cadastrados" subtitle="Lista de materiais de manutenção">
-          {error || optionsError ? <FeedbackMessage variant="danger" message={error ?? optionsError ?? ''} /> : null}
-          {filtered.length === 0 ? (
-            <Text style={[styles.empty, { color: theme.textMuted }]}>{t("Nenhum item encontrado.")}</Text>
-          ) : null}
-          {filtered.map((item) => (
-            <ListRow
-              key={item.id}
-              title={item.titulo}
-              subtitle={`${item.categoria_nome ?? 'Sem categoria'} • ${item.quantidade_disponivel} ${item.unidade} em ${item.localizacao}`}
-              badge={item.status}
-              badgeVariant={item.status === 'indisponivel' ? 'danger' : 'success'}
-              meta={item.custo ? `R$ ${item.custo.toLocaleString('pt-BR')}` : undefined}
-              initials={item.titulo.slice(0, 2).toUpperCase()}
-              accent={item.status === 'indisponivel' ? colors.red : colors.green}
-              onEdit={() => {
-                setEditing(item);
-                setModalOpen(true);
-              }}
-              onDelete={() => deleteItem(item.id, item.titulo)}
-            />
-          ))}
-        </SurfaceCard>
-      </ModuleScreen>
+        data={filtered}
+        keyExtractor={(item) => item.id}
+        listTitle="Itens cadastrados"
+        listSubtitle="Lista de materiais de manutenção"
+        listError={error ?? optionsError}
+        emptyTitle="Nenhum item encontrado."
+        header={(
+          <>
+            <View style={styles.metricGrid}>
+              <MetricTile label="Total de itens" value={items.length} accent={gridTheme.accent} icon={<Package size={16} color={gridTheme.accent} />} style={styles.metric} />
+              <MetricTile label="Valor em estoque" value={`R$ ${Math.round(totalValue).toLocaleString('pt-BR')}`} accent={colors.blue} icon={<DollarSign size={16} color={colors.blue} />} style={styles.metric} />
+              <MetricTile label="Indisponiveis" value={items.filter((i) => i.status === 'indisponivel').length} accent={colors.red} icon={<AlertTriangle size={16} color={colors.red} />} style={styles.metric} />
+              <MetricTile label="Distribuidoras" value={new Set(items.map(i => i.empresa_distribuidora).filter(Boolean)).size} accent={colors.purple} icon={<Warehouse size={16} color={colors.purple} />} style={styles.metric} />
+            </View>
+            <SearchField placeholder={t("Buscar por item, código ou categoria...")} value={search} onChangeText={setSearch} />
+            <AdvancedFilterPanel resultCount={filtered.length} activeCount={Object.values(appliedFilters).filter(Boolean).length} error={filterError} onApply={applyFilters} onClear={() => { setDraftFilters(EMPTY_FILTERS); setAppliedFilters(EMPTY_FILTERS); setFilterError(null); }}>
+              <FilterChoice label="Categoria" value={draftFilters.categoriaId} options={options.categorias ?? []} onChange={(categoriaId) => setDraftFilters((current) => ({ ...current, categoriaId }))} />
+              <FilterChoice label="Fornecedor" value={draftFilters.fornecedorId} options={options.fornecedores ?? []} onChange={(fornecedorId) => setDraftFilters((current) => ({ ...current, fornecedorId }))} />
+              <FilterChoice label="Status" value={draftFilters.status} options={ESTOQUE_STATUS_OPTIONS} onChange={(status) => setDraftFilters((current) => ({ ...current, status }))} />
+              <FilterChoice label="Distribuidora" value={draftFilters.distribuidora} options={distribuidoraOptions} onChange={(distribuidora) => setDraftFilters((current) => ({ ...current, distribuidora }))} />
+              <FilterChoice label="Estoque baixo" value={draftFilters.estoqueBaixo} options={[{ value: 'sim', label: 'Sim' }, { value: 'nao', label: 'Nao' }]} onChange={(estoqueBaixo) => setDraftFilters((current) => ({ ...current, estoqueBaixo }))} />
+              <FilterTextField label="Localizacao contem" value={draftFilters.localizacao} placeholder={t("Sala ou prateleira")} onChangeText={(localizacao) => setDraftFilters((current) => ({ ...current, localizacao }))} />
+              <FilterTextField label="Custo minimo" value={draftFilters.custoMin} placeholder={t("0,00")} keyboardType="decimal-pad" onChangeText={(custoMin) => setDraftFilters((current) => ({ ...current, custoMin }))} />
+              <FilterTextField label="Custo maximo" value={draftFilters.custoMax} placeholder={t("0,00")} keyboardType="decimal-pad" onChangeText={(custoMax) => setDraftFilters((current) => ({ ...current, custoMax }))} />
+              <FilterTextField label="Quantidade minima" value={draftFilters.quantidadeMin} placeholder={t("0")} keyboardType="numeric" onChangeText={(quantidadeMin) => setDraftFilters((current) => ({ ...current, quantidadeMin }))} />
+              <FilterTextField label="Quantidade maxima" value={draftFilters.quantidadeMax} placeholder={t("0")} keyboardType="numeric" onChangeText={(quantidadeMax) => setDraftFilters((current) => ({ ...current, quantidadeMax }))} />
+            </AdvancedFilterPanel>
+          </>
+        )}
+        renderItem={({ item }) => (
+          <ListRow title={item.titulo} subtitle={`${item.categoria_nome ?? 'Sem categoria'} • ${item.quantidade_disponivel} ${item.unidade} em ${item.localizacao}`} badge={item.status} badgeVariant={item.status === 'indisponivel' ? 'danger' : 'success'} meta={item.custo ? `R$ ${item.custo.toLocaleString('pt-BR')}` : undefined} initials={item.titulo.slice(0, 2).toUpperCase()} accent={item.status === 'indisponivel' ? colors.red : colors.green} onEdit={() => { setEditing(item); setModalOpen(true); }} onDelete={() => deleteItem(item.id, item.titulo)} />
+        )}
+      />
 
       <CrudModal
         visible={modalOpen}
@@ -231,6 +205,4 @@ export default function EstoqueScreen() {
 const styles = StyleSheet.create({
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
   metric: { width: '48%' },
-  empty: { fontSize: 12, fontWeight: '700' },
-  error: { color: colors.red, fontSize: 12, fontWeight: '700', marginBottom: 8 },
 });

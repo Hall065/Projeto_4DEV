@@ -18,6 +18,99 @@ interface AtmosphericGlowProps {
   accent?: string;
 }
 
+interface AttentionRingProps {
+  active?: boolean;
+  color?: string;
+  size?: number;
+}
+
+/** Two-cycle state-change ripple; intentionally does not run forever. */
+export function AttentionRing({ active = true, color = '#E30613', size = 42 }: AttentionRingProps) {
+  const { shouldAnimate } = useMotionPreference();
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    pulse.stopAnimation();
+    pulse.setValue(0);
+    if (!active || !shouldAnimate) return;
+    const animation = Animated.loop(
+      Animated.timing(pulse, {
+        toValue: 1,
+        duration: 900,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      { iterations: 2 },
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [active, pulse, shouldAnimate]);
+
+  if (!active) return null;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.attentionRing,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          borderColor: color,
+          opacity: shouldAnimate
+            ? pulse.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.72, 0] })
+            : 0.34,
+          transform: [{ scale: shouldAnimate ? pulse.interpolate({ inputRange: [0, 1], outputRange: [0.72, 1.24] }) : 1 }],
+        },
+      ]}
+    />
+  );
+}
+
+export function AnimatedBorderTrail({
+  active,
+  color,
+  borderRadius = 18,
+}: {
+  active: boolean;
+  color: string;
+  borderRadius?: number;
+}) {
+  const { shouldAnimate } = useMotionPreference();
+  const progress = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    progress.stopAnimation();
+    progress.setValue(0);
+    if (!active || !shouldAnimate) return;
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(progress, { toValue: 1, duration: 720, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(progress, { toValue: 0, duration: 720, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ]),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [active, progress, shouldAnimate]);
+
+  if (!active) return null;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        styles.borderTrail,
+        {
+          borderColor: color,
+          borderRadius,
+          opacity: shouldAnimate ? progress.interpolate({ inputRange: [0, 1], outputRange: [0.28, 0.92] }) : 0.58,
+          transform: [{ scale: shouldAnimate ? progress.interpolate({ inputRange: [0, 1], outputRange: [0.995, 1.01] }) : 1 }],
+        },
+      ]}
+    />
+  );
+}
+
 /** Native, reduced-motion-safe interpretation of Animata's blurry background. */
 export function AtmosphericGlow({ accent = '#E30613' }: AtmosphericGlowProps) {
   const { shouldAnimate } = useMotionPreference();
@@ -39,7 +132,7 @@ export function AtmosphericGlow({ accent = '#E30613' }: AtmosphericGlowProps) {
   }, [progress, shouldAnimate]);
 
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden>
+    <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]} accessibilityElementsHidden>
       <Animated.View
         style={[
           styles.glowLarge,
@@ -137,10 +230,10 @@ export function AnimataPressable({
         {children}
         {shouldAnimate ? (
           <Animated.View
-            pointerEvents="none"
             style={[
               styles.ripple,
               {
+                pointerEvents: 'none',
                 backgroundColor: rippleColor,
                 opacity: ripple.interpolate({ inputRange: [0, 0.72, 1], outputRange: [0, 0.2, 0] }),
                 transform: [{ scale: ripple.interpolate({ inputRange: [0, 1], outputRange: [0.05, 1] }) }],
@@ -186,4 +279,6 @@ const styles = StyleSheet.create({
     marginLeft: -260,
     marginTop: -260,
   },
+  attentionRing: { position: 'absolute', borderWidth: 2 },
+  borderTrail: { borderWidth: 1.5 },
 });

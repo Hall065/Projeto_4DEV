@@ -1,17 +1,18 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
+  Animated,
+  type LayoutChangeEvent,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { Check, X } from 'lucide-react-native';
+import { MotionModal } from '@/components/common/MotionModal';
 import { AnimatedPressable } from '@/components/common/VisualPrimitives';
 import { colors } from '@/constants/colors';
 import { useI18n } from '@/hooks/useI18n';
+import { useMotionPreference } from '@/hooks/useMotionPreference';
 import { useThemeColors } from '@/hooks/useThemeColors';
 
 export interface WorkflowTab {
@@ -32,6 +33,37 @@ export function WorkflowTabs({
 }) {
   const theme = useThemeColors();
   const { t } = useI18n();
+  const { shouldAnimate } = useMotionPreference();
+  const [layouts, setLayouts] = useState<Record<string, { x: number; width: number }>>({});
+  const indicatorX = useRef(new Animated.Value(0)).current;
+  const indicatorWidth = useRef(new Animated.Value(0)).current;
+  const activeTab = tabs.find((tab) => tab.id === active);
+
+  useEffect(() => {
+    const layout = layouts[active];
+    if (!layout) return;
+    const animations = [
+      Animated.spring(indicatorX, { toValue: layout.x, friction: 9, tension: 95, useNativeDriver: false }),
+      Animated.spring(indicatorWidth, { toValue: layout.width, friction: 9, tension: 95, useNativeDriver: false }),
+    ];
+    if (!shouldAnimate) {
+      indicatorX.setValue(layout.x);
+      indicatorWidth.setValue(layout.width);
+      return;
+    }
+    const animation = Animated.parallel(animations);
+    animation.start();
+    return () => animation.stop();
+  }, [active, indicatorWidth, indicatorX, layouts, shouldAnimate]);
+
+  const captureLayout = (id: string, event: LayoutChangeEvent) => {
+    const { x, width } = event.nativeEvent.layout;
+    setLayouts((current) => {
+      const previous = current[id];
+      if (previous?.x === x && previous.width === width) return current;
+      return { ...current, [id]: { x, width } };
+    });
+  };
 
   return (
     <ScrollView
@@ -40,36 +72,43 @@ export function WorkflowTabs({
       contentContainerStyle={styles.tabsContent}
       style={styles.tabs}
     >
+      {activeTab ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.fluidIndicator,
+            { backgroundColor: activeTab.color, width: indicatorWidth, transform: [{ translateX: indicatorX }] },
+          ]}
+        />
+      ) : null}
       {tabs.map((tab) => {
         const selected = active === tab.id;
         return (
-          <AnimatedPressable
-            key={tab.id}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            style={[
-              styles.tab,
-              {
-                backgroundColor: selected ? tab.color : theme.surface,
-                borderColor: selected ? tab.color : theme.line,
-              },
-            ]}
-            onPress={() => onChange(tab.id)}
-          >
-            <Text style={[styles.tabLabel, { color: selected ? colors.white : theme.text }]}>
-              {t(tab.label)}
-            </Text>
-            <View
+          <View key={tab.id} onLayout={(event) => captureLayout(tab.id, event)}>
+            <AnimatedPressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
               style={[
-                styles.tabCount,
-                { backgroundColor: selected ? 'rgba(255,255,255,0.2)' : theme.surfaceSoft },
+                styles.tab,
+                { backgroundColor: selected ? 'transparent' : theme.surface, borderColor: selected ? 'transparent' : theme.line },
               ]}
+              onPress={() => onChange(tab.id)}
             >
-              <Text style={[styles.tabCountText, { color: selected ? colors.white : theme.textMuted }]}>
-                {tab.count}
+              <Text style={[styles.tabLabel, { color: selected ? colors.white : theme.text }]}>
+                {t(tab.label)}
               </Text>
-            </View>
-          </AnimatedPressable>
+              <View
+                style={[
+                  styles.tabCount,
+                  { backgroundColor: selected ? 'rgba(255,255,255,0.2)' : theme.surfaceSoft },
+                ]}
+              >
+                <Text style={[styles.tabCountText, { color: selected ? colors.white : theme.textMuted }]}>
+                  {tab.count}
+                </Text>
+              </View>
+            </AnimatedPressable>
+          </View>
         );
       })}
     </ScrollView>
@@ -93,38 +132,38 @@ export function WorkflowSheet({
   const { t } = useI18n();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={[styles.overlay, { backgroundColor: theme.overlay }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-          <View style={styles.sheetHeader}>
-            <View style={styles.sheetHeading}>
-              <Text style={[styles.sheetTitle, { color: theme.text }]}>{title}</Text>
-              {subtitle ? (
-                <Text style={[styles.sheetSubtitle, { color: theme.textMuted }]}>{subtitle}</Text>
-              ) : null}
-            </View>
-            <AnimatedPressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Fechar')}
-              style={[styles.closeButton, { backgroundColor: theme.surfaceSoft }]}
-              onPress={onClose}
-            >
-              <X size={18} color={theme.text} />
-            </AnimatedPressable>
-          </View>
-          <ScrollView
-            contentContainerStyle={styles.sheetContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {children}
-          </ScrollView>
+    <MotionModal
+      visible={visible}
+      placement="bottom"
+      keyboardAvoiding
+      dismissOnBackdrop
+      onRequestClose={onClose}
+      contentStyle={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.line }]}
+    >
+      <View style={styles.sheetHeader}>
+        <View style={styles.sheetHeading}>
+          <Text style={[styles.sheetTitle, { color: theme.text }]}>{title}</Text>
+          {subtitle ? (
+            <Text style={[styles.sheetSubtitle, { color: theme.textMuted }]}>{subtitle}</Text>
+          ) : null}
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        <AnimatedPressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Fechar')}
+          style={[styles.closeButton, { backgroundColor: theme.surfaceSoft }]}
+          onPress={onClose}
+        >
+          <X size={18} color={theme.text} />
+        </AnimatedPressable>
+      </View>
+      <ScrollView
+        contentContainerStyle={styles.sheetContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {children}
+      </ScrollView>
+    </MotionModal>
   );
 }
 
@@ -223,7 +262,8 @@ export function InfoRow({
 
 const styles = StyleSheet.create({
   tabs: { marginHorizontal: -2 },
-  tabsContent: { gap: 8, paddingHorizontal: 2, paddingVertical: 2 },
+  tabsContent: { position: 'relative', gap: 8, paddingHorizontal: 2, paddingVertical: 2 },
+  fluidIndicator: { position: 'absolute', left: 0, top: 2, height: 38, borderRadius: 8 },
   tab: {
     minHeight: 38,
     borderRadius: 8,
@@ -242,8 +282,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabCountText: { fontSize: 10, fontWeight: '900' },
-  overlay: { flex: 1, justifyContent: 'flex-end' },
+  tabCountText: { fontSize: 12, fontWeight: '900' },
   sheet: {
     width: '100%',
     maxHeight: '90%',
@@ -288,7 +327,7 @@ const styles = StyleSheet.create({
     marginTop: 5,
     paddingHorizontal: 2,
     textAlign: 'center',
-    fontSize: 9,
+    fontSize: 12,
     lineHeight: 12,
     fontWeight: '700',
   },
@@ -307,6 +346,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  infoLabel: { flex: 1, fontSize: 11, fontWeight: '700' },
+  infoLabel: { flex: 1, fontSize: 12, fontWeight: '700' },
   infoValue: { flex: 1, textAlign: 'right', fontSize: 12, lineHeight: 17, fontWeight: '800' },
 });

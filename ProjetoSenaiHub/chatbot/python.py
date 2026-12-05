@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import logging
 import os
+from contextlib import contextmanager
 from contextvars import ContextVar
 from contextual import PageContext, collect_page_context, ANALYTICAL_PROMPT, validate_answer
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
+from time import monotonic
 from typing import Any
+from uuid import uuid4
 
 import uvicorn
 from dotenv import load_dotenv
@@ -18,23 +22,24 @@ from pydantic import BaseModel, Field
 from supabase import create_client
 from supabase.lib.client_options import SyncClientOptions
 
+from guardrails import RequestRejected, UserRequestGuard
+from quick_answers import build_quick_answer
+from suggestions import SuggestionResponse, build_suggestions
+
 
 logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
-PROJECT_DIR = BASE_DIR.parent
-MOBILE_ENV = PROJECT_DIR / "Mobile" / "senai-hub-app" / ".env"
-
 load_dotenv(BASE_DIR / ".env")
-if MOBILE_ENV.exists():
-    load_dotenv(MOBILE_ENV, override=False)
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY") or os.getenv("EXPO_API_GROQ")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
-SUPABASE_URL = os.getenv("SUPABASE_URL") or os.getenv("EXPO_PUBLIC_SUPABASE_URL")
-SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY") or os.getenv("EXPO_PUBLIC_SUPABASE_ANON_KEY")
-SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY")
 CHATBOT_PORT = int(os.getenv("CHATBOT_PORT", "8000"))
+CHATBOT_RATE_LIMIT_REQUESTS = int(os.getenv("CHATBOT_RATE_LIMIT_REQUESTS", "20"))
+CHATBOT_RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("CHATBOT_RATE_LIMIT_WINDOW_SECONDS", "60"))
+CHATBOT_MAX_CONCURRENT_PER_USER = int(os.getenv("CHATBOT_MAX_CONCURRENT_PER_USER", "2"))
 CHATBOT_ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.getenv(
@@ -52,11 +57,16 @@ if not SUPABASE_URL or not SUPABASE_ANON_KEY:
 groq_client = Groq(api_key=GROQ_API_KEY, timeout=45.0, max_retries=0)
 supabase_auth = create_client(SUPABASE_URL, SUPABASE_ANON_KEY)
 request_db: ContextVar[Any] = ContextVar("request_db", default=None)
+request_guard = UserRequestGuard(
+    limit=CHATBOT_RATE_LIMIT_REQUESTS,
+    window_seconds=CHATBOT_RATE_LIMIT_WINDOW_SECONDS,
+    max_concurrent=CHATBOT_MAX_CONCURRENT_PER_USER,
+)
 
-app = FastAPI(title="SENAI Hub Chatbot", version="1.0.0")
+app = FastAPI(title="Nexus — SENAI HUB", version="1.2.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=CHATBOT_ALLOWED_ORIGINS or ["*"],
+    allow_origins=CHATBOT_ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -66,6 +76,7 @@ app.add_middleware(
 class ChatRequest(BaseModel):
     page_context: PageContext | None = None
     conversation_id: str | None = None
+    suggestion_id: str | None = Field(default=None, max_length=60)
     message: str = Field(..., min_length=1, max_length=1800)
 
 
@@ -80,6 +91,51 @@ class UserContext(BaseModel):
     nome: str = "Usuario"
     tipo: str = "usuario"
     empresa_id: str | None = None
+
+
+def actor_reference(ctx: UserContext) -> str:
+    return hashlib.sha256(ctx.auth_id.encode("utf-8")).hexdigest()[:12]
+
+
+def log_event(
+    event: str,
+    request_id: str,
+    ctx: UserContext,
+    started_at: float,
+    status: int,
+    route: str = "",
+    sources: list[str] | None = None,
+    error_category: str = "",
+) -> None:
+    logger.info(
+        "nexus_event %s",
+        json.dumps(
+            {
+                "event": event,
+                "request_id": request_id,
+                "actor": actor_reference(ctx),
+                "role": ctx.tipo,
+                "route": route,
+                "sources": sources or [],
+                "latency_ms": round((monotonic() - started_at) * 1000),
+                "status": status,
+                "error_category": error_category,
+            },
+            ensure_ascii=False,
+        ),
+    )
+
+
+@contextmanager
+def chatbot_slot(ctx: UserContext):
+    try:
+        with request_guard.slot(ctx.auth_id):
+            yield
+    except RequestRejected as exc:
+        detail = "Muitas solicitações. Aguarde antes de tentar novamente."
+        if exc.reason == "concurrent_limit":
+            detail = "Já existe uma análise em andamento para este usuário."
+        raise HTTPException(429, detail, headers={"Retry-After": str(exc.retry_after)}) from exc
 
 
 CONNECT_MANAGER_ROLES = {
@@ -683,7 +739,31 @@ def update_plan(message_id: str, payload: PlanUpdateRequest, authorization: str 
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "service": "senai-hub-chatbot"}
+    return {"status": "ok", "service": "nexus-senai-hub", "version": app.version}
+
+
+@app.post("/suggestions", response_model=SuggestionResponse)
+def suggestions(page_context: PageContext, authorization: str | None = Header(default=None)) -> SuggestionResponse:
+    ctx = get_user_context(authorization)
+    require_chatbot_access(ctx)
+    request_id = uuid4().hex
+    started_at = monotonic()
+    try:
+        with chatbot_slot(ctx):
+            response = build_suggestions(page_context, ctx.tipo)
+        log_event(
+            "suggestions",
+            request_id,
+            ctx,
+            started_at,
+            200,
+            page_context.route,
+            [item.source for item in page_context.datasets],
+        )
+        return response
+    except HTTPException as exc:
+        log_event("suggestions", request_id, ctx, started_at, exc.status_code, page_context.route, error_category="request_rejected")
+        raise
 
 
 @app.get("/conversations")
@@ -744,40 +824,57 @@ def archive_conversation(
 def chat(payload: ChatRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     ctx = get_user_context(authorization)
     require_chatbot_access(ctx)
+    request_id = uuid4().hex
+    started_at = monotonic()
     question = payload.message.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Mensagem vazia.")
-
-    data_context = collect_page_context(payload.page_context, ctx, table) if payload.page_context else collect_context(question, ctx)
-    conversation = ensure_conversation(ctx, payload.conversation_id, question[:56] or "Nova conversa")
-    page_metadata = {"page_context": data_context["pagina"], "access_scope": f"{ctx.usuario_id}:{ctx.tipo}:{ctx.empresa_id}"} if payload.page_context else {}
-    save_message(ctx, conversation["id"], "user", question, page_metadata)
-    maybe_update_title(ctx, conversation, question)
+    route = payload.page_context.route if payload.page_context else "legacy"
     try:
-        if payload.page_context:
-            structured = contextual_answer(question, ctx, conversation["id"], data_context)
-            answer = structured["answer"]
-            used_ids = set(structured["evidence_ids"])
-            for action in structured["actions"]:
-                used_ids.update(action["evidence_ids"])
-            analytical_metadata = {
-                **page_metadata, "actions": structured["actions"],
-                "evidence": [item for item in data_context["evidencias"] if item["id"] in used_ids],
-                "limitations": data_context["limitacoes"], "queried_at": data_context["data_consulta"],
-            }
-        else:
-            answer = groq_answer(question, ctx, conversation["id"], data_context)
-            analytical_metadata = {}
-    except HTTPException:
+        with chatbot_slot(ctx):
+            data_context = collect_page_context(payload.page_context, ctx, table) if payload.page_context else collect_context(question, ctx)
+            conversation = ensure_conversation(ctx, payload.conversation_id, question[:56] or "Nova conversa")
+            page_metadata = {"page_context": data_context["pagina"], "access_scope": f"{ctx.usuario_id}:{ctx.tipo}:{ctx.empresa_id}"} if payload.page_context else {}
+            save_message(ctx, conversation["id"], "user", question, page_metadata)
+            maybe_update_title(ctx, conversation, question)
+            if payload.page_context:
+                structured = build_quick_answer(payload.suggestion_id, data_context)
+                if structured is None:
+                    structured = contextual_answer(question, ctx, conversation["id"], data_context)
+                answer = structured["answer"]
+                used_ids = set(structured.get("evidence_ids", []))
+                for action in structured.get("actions", []):
+                    used_ids.update(action["evidence_ids"])
+                for metric in structured.get("metrics", []):
+                    used_ids.add(metric["evidence_id"])
+                analytical_metadata = {
+                    **page_metadata,
+                    "headline": structured.get("headline", ""),
+                    "summary": structured.get("summary", []),
+                    "metrics": structured.get("metrics", []),
+                    "actions": structured.get("actions", []),
+                    "follow_up_suggestions": structured.get("follow_up_suggestions", []),
+                    "limitations": structured.get("limitations") or data_context["limitacoes"],
+                    "freshness": structured.get("freshness", ""),
+                    "evidence": [item for item in data_context["evidencias"] if item["id"] in used_ids],
+                    "queried_at": data_context["data_consulta"],
+                }
+            else:
+                answer = groq_answer(question, ctx, conversation["id"], data_context)
+                analytical_metadata = {}
+            assistant_message = save_message(ctx, conversation["id"], "assistant", answer, {
+                "model": GROQ_MODEL, "tools_used": data_context.get("ferramentas_usadas", []), **analytical_metadata,
+            })
+        log_event("chat", request_id, ctx, started_at, 200, route, data_context.get("ferramentas_usadas", []))
+        return {"conversation_id": conversation["id"], "message": assistant_message, "request_id": request_id}
+    except HTTPException as exc:
+        log_event("chat", request_id, ctx, started_at, exc.status_code, route, error_category="request_rejected")
         raise
     except Exception as exc:
         # No provider exception, raw prompt, token or database detail is persisted in user history.
-        logger.exception("Falha ao gerar resposta do chatbot (%s)", type(exc).__name__)
+        logger.warning("Falha do Nexus request_id=%s category=%s", request_id, type(exc).__name__)
+        log_event("chat", request_id, ctx, started_at, 503, route, error_category=type(exc).__name__)
         raise HTTPException(status_code=503, detail="Não foi possível gerar uma análise validada. Atualize a conversa antes de tentar novamente.") from exc
-    assistant_message = save_message(ctx, conversation["id"], "assistant", answer, {
-        "model": GROQ_MODEL, "tools_used": data_context.get("ferramentas_usadas", []), **analytical_metadata,
-    })
-    return {"conversation_id": conversation["id"], "message": assistant_message}
 
 
 

@@ -1,6 +1,7 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useChatbotPageContext } from '@/hooks/useChatbotPageContext';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CalendarDays, ChevronLeft, ChevronRight, Save } from 'lucide-react-native';
 import {
   AnimatedPressable,
@@ -13,6 +14,7 @@ import {
 } from '@/components/common/VisualPrimitives';
 import { colors, connectTheme } from '@/constants/colors';
 import { useThemeColors } from '@/hooks/useThemeColors';
+import { hasPermission, isProfessorRole } from '@/lib/permissions';
 import { connectService } from '@/services/connect.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { Aluno, Professor, Turma } from '@/types/connect.types';
@@ -25,10 +27,10 @@ interface StudentMarkState {
   missedLessons: number;
 }
 
-const STATUS_OPTIONS: { value: AulaStatus; label: string; color: string }[] = [
-  { value: 'presente', label: 'P', color: colors.green },
-  { value: 'falta_justificada', label: 'FJ', color: colors.orange },
-  { value: 'falta_injustificada', label: 'FI', color: colors.red },
+const STATUS_OPTIONS: { value: AulaStatus; label: string; accessibleName: string; color: string }[] = [
+  { value: 'presente', label: 'P', accessibleName: 'Presente', color: colors.green },
+  { value: 'falta_justificada', label: 'FJ', accessibleName: 'Falta justificada', color: colors.orange },
+  { value: 'falta_injustificada', label: 'FI', accessibleName: 'Falta injustificada', color: colors.red },
 ];
 
 function clampLessons(value: number) {
@@ -54,12 +56,23 @@ function formatDate(date: string) {
 }
 
 export default function FrequenciaScreen() {
+  const userId = useAuthStore((state) => state.session?.userId);
+  return <FrequenciaContent key={userId} />;
+}
+
+function FrequenciaContent() {
   const { t } = useI18n();
+  const { turmaId: preferredTurmaId } = useLocalSearchParams<{ turmaId?: string }>();
   const theme = useThemeColors();
   const session = useAuthStore((state) => state.session);
   const [loading, setLoading] = useState(true);
   const [loadingAttendance, setLoadingAttendance] = useState(false);
   const [saving, setSaving] = useState(false);
+  const saveInFlight = useRef(false);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [needsReload, setNeedsReload] = useState(false);
+  const [attendanceAttempt, setAttendanceAttempt] = useState(0);
+  const [loadedAttendanceKey, setLoadedAttendanceKey] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [turmas, setTurmas] = useState<Turma[]>([]);
   const [alunos, setAlunos] = useState<Aluno[]>([]);
@@ -70,6 +83,9 @@ export default function FrequenciaScreen() {
   const [registros, setRegistros] = useState<Record<string, StudentMarkState>>({});
   const [search, setSearch] = useState('');
   const [hasExistingAttendance, setHasExistingAttendance] = useState(false);
+  const [hasPendingRecords, setHasPendingRecords] = useState(false);
+  const attendanceKey = `${session?.userId ?? ''}:${turmaId}:${dataAula}`;
+  const canSave = hasPermission(session?.perfil?.tipo, 'connect.attendance.manage');
 
   useEffect(() => {
     let active = true;
@@ -81,14 +97,17 @@ export default function FrequenciaScreen() {
       try {
         const professorData = await connectService.getProfessorByUserId(session.userId);
         const turmasData =
-          session.perfil?.tipo === 'professor'
+          isProfessorRole(session.perfil?.tipo)
             ? await connectService.listTurmasForProfessorUser(session.userId)
             : await connectService.listTurmas();
 
         if (!active) return;
         setProfessor(professorData);
         setTurmas(turmasData);
-        setTurmaId((current) => current || turmasData[0]?.id || '');
+        setTurmaId((current) => {
+          if (preferredTurmaId && turmasData.some((turma) => turma.id === preferredTurmaId)) return preferredTurmaId;
+          return turmasData.some((turma) => turma.id === current) ? current : turmasData[0]?.id ?? '';
+        });
       } catch (err) {
         if (active) {
           setError(err instanceof Error ? err.message : 'Nao foi possivel carregar as turmas.');
@@ -102,20 +121,23 @@ export default function FrequenciaScreen() {
     return () => {
       active = false;
     };
-  }, [session?.perfil?.tipo, session?.userId]);
+  }, [preferredTurmaId, session?.perfil?.tipo, session?.userId]);
 
   useEffect(() => {
     let active = true;
 
     async function loadAttendance() {
-      if (!turmaId) {
+      if (!turmaId || loading) {
         setAlunos([]);
         setRegistros({});
         setHasExistingAttendance(false);
+        setHasPendingRecords(false);
         return;
       }
 
       setLoadingAttendance(true);
+      setSavedMessage(null);
+      setLoadedAttendanceKey('');
       setError(null);
       try {
         const [students, attendance] = await Promise.all([
@@ -149,11 +171,16 @@ export default function FrequenciaScreen() {
         setQuantidadeAulas(lessons);
         setRegistros(nextMarks);
         setHasExistingAttendance(Boolean(attendance));
+        setHasPendingRecords(Boolean(attendance) && students.some((student) => !savedMarks.has(student.id)));
+        setLoadedAttendanceKey(attendanceKey);
+        setNeedsReload(false);
       } catch (err) {
         if (active) {
           setAlunos([]);
           setRegistros({});
           setHasExistingAttendance(false);
+          setHasPendingRecords(false);
+          setNeedsReload(true);
           setError(err instanceof Error ? err.message : 'Nao foi possivel carregar os alunos.');
         }
       } finally {
@@ -165,7 +192,7 @@ export default function FrequenciaScreen() {
     return () => {
       active = false;
     };
-  }, [dataAula, turmaId]);
+  }, [attendanceAttempt, attendanceKey, dataAula, loading, turmaId]);
 
   const selectedTurma = useMemo(
     () => turmas.find((turma) => turma.id === turmaId),
@@ -196,6 +223,8 @@ export default function FrequenciaScreen() {
   useChatbotPageContext('Chamada de frequência', { datasets: { alunos: filteredStudents }, filters: { search, turmaId, dataAula }, limitations: ['Marcações locais de presença podem conter alterações não salvas; a análise não trata o formulário como frequência confirmada.'], error }, loading || loadingAttendance);
 
   const updateLessonCount = (nextValue: number) => {
+    if (saveInFlight.current) return;
+    setSavedMessage(null);
     const nextLessons = clampLessons(nextValue);
     setRegistros((current) =>
       Object.fromEntries(
@@ -217,6 +246,8 @@ export default function FrequenciaScreen() {
   };
 
   const setStatus = (studentId: string, status: AulaStatus) => {
+    if (saveInFlight.current) return;
+    setSavedMessage(null);
     setRegistros((current) => {
       const mark = current[studentId] ?? emptyMark();
       return {
@@ -235,6 +266,8 @@ export default function FrequenciaScreen() {
   };
 
   const setMissedLessons = (studentId: string, missedLessons: number) => {
+    if (saveInFlight.current) return;
+    setSavedMessage(null);
     setRegistros((current) => ({
       ...current,
       [studentId]: {
@@ -245,12 +278,15 @@ export default function FrequenciaScreen() {
   };
 
   const setAllPresent = () => {
+    if (saveInFlight.current) return;
+    setSavedMessage(null);
     setRegistros(
       Object.fromEntries(alunos.map((aluno) => [aluno.id, emptyMark()]))
     );
   };
 
   const save = async () => {
+    if (!canSave || saveInFlight.current || needsReload || loadedAttendanceKey !== attendanceKey) return;
     if (!turmaId) {
       setError('Selecione uma turma.');
       return;
@@ -260,7 +296,9 @@ export default function FrequenciaScreen() {
       return;
     }
 
+    saveInFlight.current = true;
     setSaving(true);
+    setSavedMessage(null);
     setError(null);
     try {
       const result = await connectService.saveChamada({
@@ -275,13 +313,13 @@ export default function FrequenciaScreen() {
         })),
       });
       setHasExistingAttendance(true);
-      Alert.alert(
-        t("Frequencia"),
-        result.created ? 'Chamada salva com sucesso!' : 'Chamada atualizada com sucesso!'
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nao foi possivel salvar a chamada.');
+      setHasPendingRecords(false);
+      setSavedMessage(result.created ? 'Chamada salva com sucesso!' : 'Chamada atualizada com sucesso!');
+    } catch {
+      setNeedsReload(true);
+      setError('Não foi possível confirmar o salvamento. Recarregue a chamada antes de tentar novamente.');
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
   };
@@ -300,6 +338,18 @@ export default function FrequenciaScreen() {
           }
         >
           {error ? <FeedbackMessage variant="danger" message={error} /> : null}
+          {savedMessage ? <FeedbackMessage variant="success" message={savedMessage} /> : null}
+          {!loadingAttendance && hasPendingRecords ? (
+            <FeedbackMessage variant="warning" message="Há alunos sem registro nesta chamada. Confira as marcações antes de salvar." />
+          ) : null}
+          {needsReload ? (
+            <AppButton
+              label="Recarregar chamada"
+              variant="secondary"
+              loading={loadingAttendance}
+              onPress={() => setAttendanceAttempt((attempt) => attempt + 1)}
+            />
+          ) : null}
 
           <Text style={[styles.label, { color: theme.text }]}>{t("Turma")}</Text>
           {turmas.length > 0 ? (
@@ -315,6 +365,7 @@ export default function FrequenciaScreen() {
                     key={turma.id}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
+                    disabled={saving}
                     onPress={() => setTurmaId(turma.id)}
                     style={[
                       styles.classChip,
@@ -353,6 +404,7 @@ export default function FrequenciaScreen() {
               <AnimatedPressable
                 accessibilityRole="button"
                 accessibilityLabel={t("Dia anterior")}
+                disabled={saving}
                 onPress={() => setDataAula((current) => addDays(current, -1))}
                 style={styles.iconButton}
               >
@@ -367,6 +419,7 @@ export default function FrequenciaScreen() {
               <AnimatedPressable
                 accessibilityRole="button"
                 accessibilityLabel={t("Proximo dia")}
+                disabled={saving}
                 onPress={() => setDataAula((current) => addDays(current, 1))}
                 style={styles.iconButton}
               >
@@ -375,6 +428,7 @@ export default function FrequenciaScreen() {
             </View>
             <AppButton
               label="Hoje"
+              disabled={saving}
               variant="ghost"
               accent={connectTheme.accent}
               onPress={() => setDataAula(new Date().toISOString().slice(0, 10))}
@@ -500,6 +554,7 @@ export default function FrequenciaScreen() {
                           <StatusButton
                             key={option.value}
                             label={option.label}
+                            accessibleName={t(option.accessibleName)}
                             color={option.color}
                             selected={mark.status === option.value}
                             onPress={() => setStatus(aluno.id, option.value)}
@@ -560,34 +615,29 @@ export default function FrequenciaScreen() {
               })
             : null}
         </SurfaceCard>
-      </ScrollView>
-
-      <View
-        style={[
-          styles.footer,
-          { backgroundColor: theme.surface, borderTopColor: theme.line },
-        ]}
-      >
         <AppButton
           label={hasExistingAttendance ? 'Atualizar chamada' : 'Salvar chamada'}
           accent={connectTheme.accent}
           icon={<Save size={17} color={colors.white} />}
+          wrapperStyle={styles.saveAction}
           onPress={save}
           loading={saving}
-          disabled={!turmaId || loadingAttendance || alunos.length === 0}
+          disabled={!canSave || !turmaId || needsReload || loadedAttendanceKey !== attendanceKey || loadingAttendance || alunos.length === 0}
         />
-      </View>
+      </ScrollView>
     </View>
   );
 }
 
 function StatusButton({
   label,
+  accessibleName,
   color,
   selected,
   onPress,
 }: {
   label: string;
+  accessibleName: string;
   color: string;
   selected: boolean;
   onPress: () => void;
@@ -596,7 +646,7 @@ function StatusButton({
   return (
     <AnimatedPressable
       accessibilityRole="radio"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibleName}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={[
@@ -622,7 +672,7 @@ function StatusButton({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: 14, paddingBottom: 92 },
-  label: { fontSize: 11, fontWeight: '900', marginTop: 10, marginBottom: 7 },
+  label: { fontSize: 12, fontWeight: '900', marginTop: 10, marginBottom: 7 },
   classList: { gap: 8, paddingRight: 4 },
   classChip: {
     minHeight: 40,
@@ -686,10 +736,10 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1,
   },
-  studentNumberText: { fontSize: 10, fontWeight: '900' },
+  studentNumberText: { fontSize: 12, fontWeight: '900' },
   studentIdentity: { flex: 1, minWidth: 0 },
   studentName: { fontSize: 12, fontWeight: '900' },
-  studentRm: { marginTop: 2, fontSize: 10, fontWeight: '700' },
+  studentRm: { marginTop: 2, fontSize: 12, fontWeight: '700' },
   statusSelector: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -705,7 +755,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1,
   },
-  statusButtonText: { fontSize: 10, fontWeight: '900' },
+  statusButtonText: { fontSize: 12, fontWeight: '900' },
   missedLessonsRow: { marginTop: 8, marginLeft: 38 },
   missedLessonsHeader: {
     flexDirection: 'row',
@@ -713,8 +763,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 6,
   },
-  missedLessonsLabel: { fontSize: 10, fontWeight: '800' },
-  missedLessonsCount: { fontSize: 10, fontWeight: '900' },
+  missedLessonsLabel: { fontSize: 12, fontWeight: '800' },
+  missedLessonsCount: { fontSize: 12, fontWeight: '900' },
   missedLessonsOptions: { flexDirection: 'row', gap: 6 },
   missedLessonButton: {
     width: 34,
@@ -724,13 +774,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1,
   },
-  missedLessonText: { fontSize: 10, fontWeight: '900' },
-  footer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: 12,
-    borderTopWidth: 1,
-  },
+  missedLessonText: { fontSize: 12, fontWeight: '900' },
+  saveAction: { marginTop: 12 },
 });

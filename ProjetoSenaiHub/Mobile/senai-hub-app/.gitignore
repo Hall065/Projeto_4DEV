@@ -45,6 +45,9 @@ supabase/functions/.env*
 # typescript
 *.tsbuildinfo
 
+# generated test evidence
+/reports/
+
 app-example
 
 # generated native folders

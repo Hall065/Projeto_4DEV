@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { BriefcaseBusiness, Building2, Mail, UserCheck } from 'lucide-react-native';
 import { CrudModal, type CrudField } from '@/components/common/CrudModal';
 import { AdvancedFilterPanel, FilterChoice } from '@/components/common/AdvancedFilters';
-import { FeedbackMessage, ListRow, MetricTile, SearchField, SurfaceCard } from '@/components/common/VisualPrimitives';
-import { ModuleScreen } from '@/components/screens/ModuleScreen';
+import { ListRow, MetricTile, SearchField } from '@/components/common/VisualPrimitives';
+import { ModuleListScreen } from '@/components/screens/ModuleListScreen';
 import { colors, connectTheme } from '@/constants/colors';
 import { EMPRESA_STATUS_OPTIONS } from '@/constants/form-options';
 import { useCrudResource } from '@/hooks/useCrudResource';
@@ -13,7 +13,7 @@ import { connectService } from '@/services/connect.service';
 import type { Empresa } from '@/types/connect.types';
 import { useI18n } from '@/hooks/useI18n';
 
-const PASSWORD_MIN_LENGTH = 6;
+const PASSWORD_MIN_LENGTH = 12;
 
 const companyFields: CrudField[] = [
   { name: 'foto_uri', label: 'Foto de perfil do acesso', type: 'image' },
@@ -35,7 +35,7 @@ function getFields(isEditing: boolean): CrudField[] {
     {
       name: 'senha_acesso',
       label: isEditing ? 'Nova senha para login da empresa' : 'Senha para login da empresa',
-      placeholder: isEditing ? 'Deixe em branco para manter a senha atual' : 'Minimo 6 caracteres',
+      placeholder: isEditing ? 'Deixe em branco para manter a senha atual' : 'Minimo 12 caracteres',
       required: !isEditing,
       secureTextEntry: true,
     },
@@ -113,8 +113,8 @@ export default function EmpresasScreen() {
 
   return (
     <>
-      <ModuleScreen
-      analysis={{ datasets: { empresas: filtered }, filters: { search, status: appliedStatus }, error }}
+      <ModuleListScreen
+        analysis={{ datasets: { empresas: filtered }, filters: { search, status: appliedStatus }, error }}
         kicker="SENAI Connect"
         title="Empresas"
         description="Cadastro das empresas parceiras dos contratos de aprendizagem."
@@ -124,50 +124,30 @@ export default function EmpresasScreen() {
           setEditing(null);
           setModalOpen(true);
         }}
-      >
-        <View style={styles.metricGrid}>
-          <MetricTile label="Empresas" value={items.length} accent={connectTheme.accent} icon={<Building2 size={16} color={connectTheme.accent} />} style={styles.metric} />
-          <MetricTile label="Ativas" value={items.filter((e) => e.status === 'ativa').length} accent={colors.green} icon={<UserCheck size={16} color={colors.green} />} style={styles.metric} />
-          <MetricTile label="Com e-mail" value={items.filter((e) => e.email).length} accent={colors.blue} icon={<Mail size={16} color={colors.blue} />} style={styles.metric} />
-          <MetricTile label="Parceiras" value={new Set(items.map((e) => e.cnpj ?? e.nome)).size} accent={colors.orange} icon={<BriefcaseBusiness size={16} color={colors.orange} />} style={styles.metric} />
-        </View>
-
-        <SearchField placeholder={t("Buscar empresa, CNPJ ou responsavel...")} value={search} onChangeText={setSearch} />
-
-        <AdvancedFilterPanel
-          resultCount={filtered.length}
-          activeCount={appliedStatus ? 1 : 0}
-          onApply={() => setAppliedStatus(draftStatus)}
-          onClear={() => {
-            setDraftStatus('');
-            setAppliedStatus('');
-          }}
-        >
-          <FilterChoice label="Status" value={draftStatus} options={EMPRESA_STATUS_OPTIONS} onChange={setDraftStatus} />
-        </AdvancedFilterPanel>
-
-        <SurfaceCard title="Empresas cadastradas" subtitle="Dados usados nos contratos">
-          {error ? <FeedbackMessage variant="danger" message={error} /> : null}
-          {filtered.length === 0 ? <Text style={styles.empty}>{t("Nenhuma empresa encontrada.")}</Text> : null}
-          {filtered.map((empresa) => (
-            <ListRow
-              key={empresa.id}
-              title={empresa.nome}
-              subtitle={`${empresa.cnpj ?? 'CNPJ nao informado'} - ${empresa.responsavel_nome ?? 'Sem responsavel'}`}
-              badge={empresa.status ?? 'ativa'}
-              badgeVariant={empresa.status === 'ativa' ? 'success' : 'neutral'}
-              meta={empresa.email ?? undefined}
-              initials={empresa.nome.slice(0, 2).toUpperCase()}
-              accent={colors.blue}
-              onEdit={() => {
-                setEditing(empresa);
-                setModalOpen(true);
-              }}
-              onDelete={() => deleteItem(empresa.id, empresa.nome)}
-            />
-          ))}
-        </SurfaceCard>
-      </ModuleScreen>
+        data={filtered}
+        keyExtractor={(empresa) => empresa.id}
+        listTitle="Empresas cadastradas"
+        listSubtitle="Dados usados nos contratos"
+        listError={error}
+        emptyTitle="Nenhuma empresa encontrada."
+        header={(
+          <>
+            <View style={styles.metricGrid}>
+              <MetricTile label="Empresas" value={items.length} accent={connectTheme.accent} icon={<Building2 size={16} color={connectTheme.accent} />} style={styles.metric} />
+              <MetricTile label="Ativas" value={items.filter((e) => e.status === 'ativa').length} accent={colors.green} icon={<UserCheck size={16} color={colors.green} />} style={styles.metric} />
+              <MetricTile label="Com e-mail" value={items.filter((e) => e.email).length} accent={colors.blue} icon={<Mail size={16} color={colors.blue} />} style={styles.metric} />
+              <MetricTile label="Parceiras" value={new Set(items.map((e) => e.cnpj ?? e.nome)).size} accent={colors.orange} icon={<BriefcaseBusiness size={16} color={colors.orange} />} style={styles.metric} />
+            </View>
+            <SearchField placeholder={t("Buscar empresa, CNPJ ou responsavel...")} value={search} onChangeText={setSearch} />
+            <AdvancedFilterPanel resultCount={filtered.length} activeCount={appliedStatus ? 1 : 0} onApply={() => setAppliedStatus(draftStatus)} onClear={() => { setDraftStatus(''); setAppliedStatus(''); }}>
+              <FilterChoice label="Status" value={draftStatus} options={EMPRESA_STATUS_OPTIONS} onChange={setDraftStatus} />
+            </AdvancedFilterPanel>
+          </>
+        )}
+        renderItem={({ item: empresa }) => (
+          <ListRow title={empresa.nome} subtitle={`${empresa.cnpj ?? 'CNPJ nao informado'} - ${empresa.responsavel_nome ?? 'Sem responsavel'}`} badge={empresa.status ?? 'ativa'} badgeVariant={empresa.status === 'ativa' ? 'success' : 'neutral'} meta={empresa.email ?? undefined} initials={empresa.nome.slice(0, 2).toUpperCase()} accent={colors.blue} onEdit={() => { setEditing(empresa); setModalOpen(true); }} onDelete={() => deleteItem(empresa.id, empresa.nome)} />
+        )}
+      />
 
       <CrudModal
         visible={modalOpen}
@@ -213,6 +193,4 @@ export default function EmpresasScreen() {
 const styles = StyleSheet.create({
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
   metric: { width: '48%' },
-  empty: { color: colors.grayText, fontSize: 12, fontWeight: '700' },
-  error: { color: colors.red, fontSize: 12, fontWeight: '700', marginBottom: 8 },
 });

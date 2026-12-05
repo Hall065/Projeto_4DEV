@@ -1,134 +1,50 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { LogOut } from 'lucide-react-native';
-import { AppButton, ListRow, LoadingState, Pill, SurfaceCard } from '@/components/common/VisualPrimitives';
+import { ArrowLeft, BadgeCheck, BookOpen, BriefcaseBusiness, GraduationCap, LocateFixed, LogOut, MapPin, ShieldCheck, UserRound } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AnimataPressable } from '@/components/common/AnimataPrimitives';
+import { AppButton, FeedbackMessage, ListRow, LoadingState, Pill, SurfaceCard } from '@/components/common/VisualPrimitives';
 import { colors } from '@/constants/colors';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import { studentService, type StudentDashboardData } from '@/services/student.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useI18n } from '@/hooks/useI18n';
+import { getStudentGeofenceState, setStudentLocationConsent, type StudentGeofenceState } from '@/tasks/geofenceTask';
 
 export default function AlunoPerfilScreen() {
-  const { t } = useI18n();
-  const router = useRouter();
-  const session = useAuthStore((s) => s.session);
-  const logout = useAuthStore((s) => s.logout);
-  const theme = useThemeColors();
-  const [loading, setLoading] = useState(true);
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [data, setData] = useState<StudentDashboardData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!session?.userId) {
-      setLoading(false);
-      setError('Sessao do aluno indisponivel.');
-      return;
-    }
-    studentService
-      .getDashboard(session.userId)
-      .then(setData)
-      .catch(() => setError('Nao foi possivel carregar o perfil do aluno.'))
-      .finally(() => setLoading(false));
-  }, [session?.userId]);
-
+  const { t } = useI18n(); const router = useRouter(); const insets = useSafeAreaInsets(); const session = useAuthStore((s) => s.session); const logout = useAuthStore((s) => s.logout); const theme = useThemeColors();
+  const [loading, setLoading] = useState(true); const [loggingOut, setLoggingOut] = useState(false); const [data, setData] = useState<StudentDashboardData | null>(null); const [error, setError] = useState<string | null>(null); const [locationState, setLocationState] = useState<StudentGeofenceState>('inactive'); const [updatingLocation, setUpdatingLocation] = useState(false);
+  useEffect(() => { if (!session?.userId) { setLoading(false); setError('Sessao do aluno indisponivel.'); return; } studentService.getDashboard(session.userId).then(setData).catch(() => setError('Nao foi possivel carregar o perfil do aluno.')).finally(() => setLoading(false)); }, [session?.userId]);
+  useEffect(() => { if (session?.userId) getStudentGeofenceState(session.userId).then(setLocationState).catch(() => setLocationState('inactive')); }, [session?.userId]);
   if (loading) return <LoadingState />;
-
-  const aluno = data?.aluno;
-  const contrato = data?.contratos.find((item) => item.status === 'ativo') ?? data?.contratos[0];
-  const studentName = aluno?.nome ?? session?.perfil?.nome ?? 'Aluno';
-  const initials = studentName.split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
-  const handleLogout = async () => {
-    setLoggingOut(true);
-    try {
-      await logout();
-      router.replace('/login' as never);
-    } finally {
-      setLoggingOut(false);
-    }
-  };
-
-  return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.appBackground }]} contentContainerStyle={styles.content}>
-      <SurfaceCard>
-        <View style={[styles.profileHero, { backgroundColor: theme.isDark ? theme.surfaceSoft : colors.primary }]}>
-          <View style={[styles.avatar, { borderColor: colors.white, backgroundColor: colors.primaryDark }]}>
-            {aluno?.foto_url ?? session?.perfil?.foto_url ? (
-              <Image source={{ uri: aluno?.foto_url ?? session?.perfil?.foto_url ?? '' }} style={styles.avatarImage} accessibilityLabel={t("Foto do aluno")} />
-            ) : (
-              <Text style={styles.avatarText}>{initials}</Text>
-            )}
-          </View>
-          <View style={styles.heroCopy}>
-            <Text style={styles.heroName}>{studentName}</Text>
-            <Text style={styles.heroEmail}>{session?.email}</Text>
-            <Pill label={aluno?.status ?? 'Aluno'} variant={aluno?.status === 'ativo' ? 'success' : 'neutral'} tone="dark" />
-          </View>
-        </View>
-      </SurfaceCard>
-
-      <SurfaceCard title="Dados pessoais" subtitle="Informacoes somente leitura">
-        {error ? <Text style={[styles.empty, { color: colors.red }]}>{error}</Text> : null}
-        <Info label="RM" value={aluno?.rm} />
-        <Info label="CPF" value={aluno?.cpf} />
-        <Info label="Data de nascimento" value={aluno?.data_nascimento} />
-        <Info label="Responsavel" value={aluno?.nome_responsavel} />
-      </SurfaceCard>
-
-      <SurfaceCard title="Dados academicos" subtitle="Curso, turma e empresa">
-        <Info label="Curso" value={aluno?.curso_nome} />
-        <Info label="Turma" value={aluno?.turma_nome} />
-        <Info label="Empresa" value={aluno?.empresa_nome ?? contrato?.empresa_nome} />
-      </SurfaceCard>
-
-      <SurfaceCard title="Contrato" subtitle="Vinculo com empresa">
-        {contrato ? (
-          <>
-            <Info label="Empresa" value={contrato.empresa_nome} />
-            <Info label="Carga horaria" value={contrato.carga_horaria} />
-            <Info label="Inicio" value={contrato.data_inicio} />
-            <Info label="Termino" value={contrato.data_termino} />
-          </>
-        ) : (
-          <Text style={[styles.empty, { color: theme.textMuted }]}>{t("Nenhum contrato encontrado.")}</Text>
-        )}
-      </SurfaceCard>
-
-      <SurfaceCard title="Conta" subtitle="Sessao atual">
-        <AppButton
-          label="Sair"
-          variant="secondary"
-          accent={colors.red}
-          icon={<LogOut size={16} color={colors.red} />}
-          onPress={handleLogout}
-          loading={loggingOut}
-        />
-      </SurfaceCard>
-    </ScrollView>
-  );
+    const aluno = data?.aluno; const contrato = data?.contratos.find((item) => item.status === 'ativo') ?? data?.contratos[0]; const name = aluno?.nome ?? session?.perfil?.nome ?? 'Aluno'; const initials = name.split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase(); const photo = aluno?.foto_url ?? session?.perfil?.foto_url; const active = aluno?.status === 'ativo';
+    const accountStatus = active ? 'Conta ativa' : aluno?.status === 'inativo' ? 'Conta inativa' : aluno?.status ? `Status: ${aluno.status}` : 'Status não informado';
+  const leave = async () => { setLoggingOut(true); try { await logout(); router.replace('/login' as never); } finally { setLoggingOut(false); } };
+  const updateConsent = async (enabled: boolean) => { if (!session) return; setUpdatingLocation(true); setError(null); try { await setStudentLocationConsent(session, enabled); setLocationState(await getStudentGeofenceState(session.userId)); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Nao foi possivel alterar o consentimento de localizacao.'); } finally { setUpdatingLocation(false); } };
+  const goBack = () => router.canGoBack() ? router.back() : router.replace('/aluno' as never);
+  return <ScrollView style={[styles.container, { backgroundColor: theme.appBackground }]} contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top + 8, 18), paddingBottom: Math.max(insets.bottom + 28, 36) }]} showsVerticalScrollIndicator={false}>
+    <View style={styles.header}><AnimataPressable accessibilityRole="button" accessibilityLabel={t('Voltar')} onPress={goBack} rippleColor={theme.pressedOverlay} style={[styles.back, { backgroundColor: theme.surface, borderColor: theme.line }]}><ArrowLeft size={20} color={theme.text} /></AnimataPressable><View style={styles.headerCopy}><Text style={styles.eyebrow}>{t('PORTAL DO ALUNO')}</Text><Text style={[styles.title, { color: theme.text }]}>{t('Meu perfil')}</Text><Text style={[styles.subtitle, { color: theme.textMuted }]}>{t('Sua jornada no SENAI em um só lugar')}</Text></View><View style={[styles.seal, { backgroundColor: theme.surfaceSoft, borderColor: theme.line }]}><GraduationCap size={21} color={colors.primaryLight} /></View></View>
+    <View style={[styles.hero, { backgroundColor: theme.isDark ? '#10253D' : colors.primary }]}><View style={styles.glowA} /><View style={styles.glowB} /><View style={styles.heroTop}><View style={styles.verified}><BadgeCheck size={13} color="#86EFAC" /><Text style={styles.verifiedText}>{t('IDENTIDADE ACADÊMICA')}</Text></View><Text style={styles.online}>{t(accountStatus)}</Text></View><View style={styles.profileTop}><View style={styles.avatar}>{photo ? <Image source={{ uri: photo }} style={styles.avatarImage} accessibilityLabel={t('Foto do aluno')} /> : <Text style={styles.initials}>{initials}</Text>}</View><View style={styles.heroCopy}><Text style={styles.name}>{name}</Text><Text style={styles.email}>{session?.email ?? t('E-mail não informado')}</Text><View style={styles.badges}><Pill label={active ? 'Aluno ativo' : aluno?.status ?? 'Aluno'} variant={active ? 'success' : 'neutral'} tone="dark" />{aluno?.rm ? <Text style={styles.rm}>{t('RM')}{' '}{aluno.rm}</Text> : null}</View></View></View><View style={styles.heroFooter}><Text style={styles.footerText}>{t('Perfil acadêmico protegido')}</Text><Text style={styles.footerText}>{t('Dados sincronizados')}</Text></View></View>
+    {error ? <FeedbackMessage variant="danger" message={error} /> : null}
+    <Section title="Resumo acadêmico" subtitle="Sua formação e vínculo atual" icon={<GraduationCap size={19} color={colors.primaryLight} />}><View style={styles.grid}><Tile label="CURSO" value={aluno?.curso_nome ?? 'Não informado'} icon={<BookOpen size={18} color={colors.primaryLight} />} /><Tile label="TURMA" value={aluno?.turma_nome ?? 'Não informada'} icon={<UserRound size={18} color={colors.blue} />} /><Tile label="EMPRESA" value={aluno?.empresa_nome ?? contrato?.empresa_nome ?? 'Sem vínculo'} icon={<BriefcaseBusiness size={18} color={colors.orange} />} wide /></View></Section>
+    <Section title="Dados pessoais" subtitle="Informações institucionais somente leitura" icon={<UserRound size={19} color={colors.blue} />}><View style={[styles.infoGroup, { borderColor: theme.line }]}><Info label="Registro acadêmico" value={aluno?.rm} /><Info label="CPF" value={aluno?.cpf} divider /><Info label="Data de nascimento" value={aluno?.data_nascimento} divider /><Info label="Responsável" value={aluno?.nome_responsavel} divider /></View></Section>
+    <Section title="Contrato de aprendizagem" subtitle="Vínculo profissional registrado" icon={<BriefcaseBusiness size={19} color={colors.orange} />}>{contrato ? <View style={[styles.contract, { backgroundColor: theme.surfaceSoft, borderColor: theme.line }]}><View style={styles.contractTop}><BriefcaseBusiness size={19} color={colors.orange} /><View style={styles.flex}><Text style={[styles.contractName, { color: theme.text }]}>{contrato.empresa_nome}</Text><Text style={[styles.contractMeta, { color: theme.textMuted }]}>{t('Contrato')}{' '}{contrato.status}</Text></View></View><View style={styles.contractDetails}><Detail label="Carga horária" value={contrato.carga_horaria} /><Detail label="Início" value={contrato.data_inicio} /><Detail label="Término" value={contrato.data_termino} /></View></View> : <Text style={[styles.empty, { color: theme.textMuted }]}>{t('Nenhum contrato encontrado.')}</Text>}</Section>
+    <Section title="Presença no campus" subtitle="Controle opcional de entrada e saída" icon={<MapPin size={19} color={colors.green} />}><View style={[styles.location, { backgroundColor: locationState === 'active' ? (theme.isDark ? 'rgba(22,163,74,0.12)' : '#F0FDF4') : theme.surfaceSoft, borderColor: locationState === 'active' ? 'rgba(34,197,94,0.35)' : theme.line }]}><View style={styles.locationTop}><View style={styles.locationIcon}><LocateFixed size={19} color={locationState === 'active' ? colors.green : colors.orange} /></View><View style={styles.flex}><Text style={[styles.locationTitle, { color: theme.text }]}>{locationState === 'active' ? t('Monitoramento ativo') : t('Monitoramento inativo')}</Text><Text style={[styles.locationSubtitle, { color: theme.textMuted }]}>{t('Você controla este consentimento a qualquer momento.')}</Text></View></View>{locationState === 'unsupported' ? <FeedbackMessage variant="warning" message="Geofence em segundo plano não está disponível neste ambiente." /> : <AppButton label={locationState === 'active' ? 'Revogar consentimento' : 'Ativar com consentimento'} variant="secondary" accent={locationState === 'active' ? colors.red : colors.green} loading={updatingLocation} onPress={() => void updateConsent(locationState !== 'active')} />}</View></Section>
+    <Section title="Conta" subtitle="Gerencie sua sessão neste dispositivo" icon={<ShieldCheck size={19} color={colors.red} />}><View style={[styles.logout, { backgroundColor: theme.isDark ? 'rgba(227,6,19,0.08)' : '#FFF5F5', borderColor: theme.isDark ? 'rgba(227,6,19,0.28)' : '#FECACA' }]}><View style={styles.flex}><Text style={[styles.logoutTitle, { color: theme.text }]}>{t('Encerrar sessão')}</Text><Text style={[styles.logoutSubtitle, { color: theme.textMuted }]}>{t('Você precisará entrar novamente neste dispositivo.')}</Text></View><AppButton label="Sair" variant="secondary" accent={colors.red} icon={<LogOut size={16} color={colors.red} />} onPress={leave} loading={loggingOut} /></View></Section>
+  </ScrollView>;
 }
 
-function Info({ label, value }: { label: string; value?: string | null }) {
-  return (
-    <ListRow
-      title={label}
-      meta={value ?? 'Nao informado'}
-      initials={label.slice(0, 2).toUpperCase()}
-      accent={colors.blue}
-    />
-  );
-}
+function Section({ title, subtitle, icon, children }: { title: string; subtitle: string; icon: ReactNode; children: ReactNode }) { const theme = useThemeColors(); const { t } = useI18n(); return <SurfaceCard><View style={styles.sectionHead}><View style={styles.sectionIcon}>{icon}</View><View style={styles.flex}><Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{t(title)}</Text><Text style={[styles.sectionSubtitle, { color: theme.textMuted }]}>{t(subtitle)}</Text></View></View>{children}</SurfaceCard>; }
+function Tile({ label, value, icon, wide }: { label: string; value: string; icon: ReactNode; wide?: boolean }) { const theme = useThemeColors(); const { t } = useI18n(); return <View accessible accessibilityLabel={`${t(label)}: ${t(value)}`} style={[styles.tile, wide && styles.tileWide, { backgroundColor: theme.surfaceSoft, borderColor: theme.line }]}><View style={styles.tileIcon}>{icon}</View><Text style={[styles.tileLabel, { color: theme.textMuted }]}>{t(label)}</Text><Text style={[styles.tileValue, { color: theme.text }]}>{t(value)}</Text></View>; }
+function Info({ label, value, divider }: { label: string; value?: string | null; divider?: boolean }) { return <View style={divider ? styles.divider : undefined}><ListRow title={label} meta={value ?? 'Não informado'} initials={label.slice(0, 2).toUpperCase()} accent={colors.blue} /></View>; }
+function Detail({ label, value }: { label: string; value?: string | null }) { const theme = useThemeColors(); const { t } = useI18n(); return <View accessible accessibilityLabel={`${t(label)}: ${value ?? '—'}`} style={[styles.detail, { backgroundColor: theme.surface }]}><Text style={[styles.detailLabel, { color: theme.textMuted }]}>{t(label)}</Text><Text style={[styles.detailValue, { color: theme.text }]}>{value ?? '—'}</Text></View>; }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 14, paddingBottom: 24 },
-  empty: { color: colors.grayText, fontSize: 12, fontWeight: '700' },
-  profileHero: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 12, padding: 16 },
-  avatar: { width: 76, height: 76, borderRadius: 38, borderWidth: 3, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  avatarImage: { width: '100%', height: '100%' },
-  avatarText: { color: colors.white, fontSize: 22, fontWeight: '900' },
-  heroCopy: { flex: 1, minWidth: 0, gap: 6 },
-  heroName: { color: colors.white, fontSize: 19, fontWeight: '900' },
-  heroEmail: { color: 'rgba(255,255,255,0.78)', fontSize: 11, fontWeight: '700' },
+  container: { flex: 1 }, content: { paddingHorizontal: 14, gap: 14 }, flex: { flex: 1, minWidth: 0 }, header: { flexDirection: 'row', alignItems: 'center', gap: 11 }, back: { width: 44, height: 44, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' }, headerCopy: { flex: 1, minWidth: 0 }, eyebrow: { color: colors.primaryLight, fontSize: 9, fontWeight: '900', letterSpacing: 1.05 }, title: { marginTop: 1, fontSize: 22, lineHeight: 27, fontWeight: '900' }, subtitle: { marginTop: 2, fontSize: 11, fontWeight: '700' }, seal: { width: 44, height: 44, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  hero: { overflow: 'hidden', borderRadius: 25, padding: 17, gap: 17 }, glowA: { position: 'absolute', width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(56,189,248,0.18)', top: -82, right: -62 }, glowB: { position: 'absolute', width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(34,197,94,0.12)', bottom: -70, left: -55 }, heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, verified: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(15,23,42,0.22)' }, verifiedText: { color: '#DCFCE7', fontSize: 8, fontWeight: '900', letterSpacing: 0.7 }, online: { color: '#D1FAE5', fontSize: 10, fontWeight: '800' }, profileTop: { flexDirection: 'row', alignItems: 'center', gap: 14 }, avatar: { width: 80, height: 80, borderRadius: 28, borderWidth: 3, borderColor: 'rgba(255,255,255,0.88)', backgroundColor: colors.primaryDark, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, avatarImage: { width: '100%', height: '100%' }, initials: { color: colors.white, fontSize: 23, fontWeight: '900' }, heroCopy: { flex: 1, minWidth: 0, gap: 4 }, name: { color: colors.white, fontSize: 20, lineHeight: 25, fontWeight: '900' }, email: { color: 'rgba(255,255,255,0.76)', fontSize: 11, fontWeight: '700' }, badges: { marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', gap: 7 }, rm: { color: '#DBEAFE', fontSize: 10, fontWeight: '900', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(15,23,42,0.24)' }, heroFooter: { paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.16)', flexDirection: 'row', justifyContent: 'space-between', gap: 8 }, footerText: { color: '#DBEAFE', fontSize: 10, fontWeight: '800' },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }, sectionIcon: { width: 37, height: 37, borderRadius: 14, backgroundColor: 'rgba(37,99,235,0.10)', alignItems: 'center', justifyContent: 'center' }, sectionTitle: { color: colors.navy, fontSize: 16, fontWeight: '900' }, sectionSubtitle: { marginTop: 2, color: colors.grayText, fontSize: 11, lineHeight: 15, fontWeight: '600' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, tile: { flexGrow: 1, flexBasis: 135, minHeight: 122, borderRadius: 18, padding: 12, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: colors.border }, tileWide: { flexBasis: '100%', minHeight: 96 }, tileIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(37,99,235,0.1)', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }, tileLabel: { color: colors.grayText, fontSize: 8, letterSpacing: 0.7, fontWeight: '900' }, tileValue: { marginTop: 4, color: colors.navy, fontSize: 13, lineHeight: 17, fontWeight: '900' }, infoGroup: { overflow: 'hidden', borderWidth: 1, borderRadius: 18, backgroundColor: colors.white }, divider: { borderTopWidth: 1, borderTopColor: colors.border },
+  contract: { borderWidth: 1, borderRadius: 19, padding: 13, gap: 14 }, contractTop: { flexDirection: 'row', alignItems: 'center', gap: 10 }, contractName: { fontSize: 14, fontWeight: '900' }, contractMeta: { marginTop: 2, fontSize: 11, fontWeight: '700', textTransform: 'capitalize' }, contractDetails: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, detail: { flexGrow: 1, flexBasis: 92, minHeight: 54, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.6)', padding: 9 }, detailLabel: { color: colors.grayText, fontSize: 8, fontWeight: '900', textTransform: 'uppercase' }, detailValue: { marginTop: 4, color: colors.navy, fontSize: 11, fontWeight: '900' },
+  location: { borderWidth: 1, borderRadius: 19, padding: 13, gap: 14 }, locationTop: { flexDirection: 'row', gap: 10 }, locationIcon: { width: 39, height: 39, borderRadius: 14, backgroundColor: 'rgba(245,158,11,0.14)', alignItems: 'center', justifyContent: 'center' }, locationTitle: { fontSize: 13, fontWeight: '900' }, locationSubtitle: { marginTop: 3, fontSize: 11, lineHeight: 15, fontWeight: '600' }, logout: { borderWidth: 1, borderRadius: 19, padding: 14, gap: 13 }, logoutTitle: { fontSize: 14, fontWeight: '900' }, logoutSubtitle: { marginTop: 3, fontSize: 11, lineHeight: 16, fontWeight: '600' }, empty: { fontSize: 12, fontWeight: '700' },
 });

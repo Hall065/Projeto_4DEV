@@ -31,6 +31,19 @@ export function getAzureLanguageCode(language: AppLanguage): string | null {
 }
 
 const PREFERENCES_KEY = '@senai-hub/preferences';
+const PREFERENCES_HYDRATION_TIMEOUT_MS = 3_000;
+
+function readPreferencesWithTimeout() {
+  return Promise.race([
+    AsyncStorage.getItem(PREFERENCES_KEY),
+    new Promise<null>((_, reject) => {
+      setTimeout(
+        () => reject(new Error('Tempo limite ao carregar preferencias.')),
+        PREFERENCES_HYDRATION_TIMEOUT_MS
+      );
+    }),
+  ]);
+}
 
 interface AppState {
   activeModule: AppModule;
@@ -66,7 +79,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
   hydratePreferences: async () => {
     try {
-      const raw = await AsyncStorage.getItem(PREFERENCES_KEY);
+      const raw = await readPreferencesWithTimeout();
       if (!raw) {
         set({ preferencesInitialized: true });
         return;

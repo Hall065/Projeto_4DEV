@@ -4,9 +4,9 @@
  */
 export const DEV_TEST_ACCOUNT = __DEV__
   ? {
-      email: process.env.EXPO_PUBLIC_DEV_TEST_EMAIL ?? 'admin@senai.br',
-      password: process.env.EXPO_PUBLIC_DEV_TEST_PASSWORD ?? '12345678',
-      label: process.env.EXPO_PUBLIC_DEV_TEST_LABEL ?? 'Admin (teste)',
+      email: process.env.EXPO_PUBLIC_DEV_TEST_EMAIL?.trim() ?? '',
+      password: process.env.EXPO_PUBLIC_DEV_TEST_PASSWORD ?? '',
+      label: process.env.EXPO_PUBLIC_DEV_TEST_LABEL?.trim() ?? 'Conta de teste configurada',
     }
   : null;
 

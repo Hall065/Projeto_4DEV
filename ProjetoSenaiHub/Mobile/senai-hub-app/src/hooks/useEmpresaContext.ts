@@ -23,6 +23,9 @@ export function useEmpresaContext() {
       .then((resolved) => {
         if (active) setEmpresa(resolved);
       })
+      .catch(() => {
+        if (active) setEmpresa(null);
+      })
       .finally(() => {
         if (active) setLoading(false);
       });

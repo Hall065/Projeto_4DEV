@@ -4,6 +4,7 @@ import {
   Easing,
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -119,6 +120,7 @@ export function SidebarDrawer({ items, moduleTitle, accentColor = colors.red }: 
         <Pressable style={StyleSheet.absoluteFill} onPress={() => setSidebarOpen(false)} />
 
         <Animated.View
+          accessibilityViewIsModal
           style={[
             styles.drawer,
             {
@@ -128,8 +130,8 @@ export function SidebarDrawer({ items, moduleTitle, accentColor = colors.red }: 
             },
           ]}
         >
-          <View pointerEvents="none" style={[styles.accentGlow, { backgroundColor: accentColor }]} />
-          <View pointerEvents="none" style={[styles.accentRail, { backgroundColor: accentColor }]} />
+          <View style={[styles.accentGlow, { backgroundColor: accentColor, pointerEvents: 'none' }]} />
+          <View style={[styles.accentRail, { backgroundColor: accentColor, pointerEvents: 'none' }]} />
           <View style={styles.brandRow}>
             <AnimataPressable
               haptic={false}
@@ -140,7 +142,7 @@ export function SidebarDrawer({ items, moduleTitle, accentColor = colors.red }: 
             >
               <Image source={brandLogo} style={styles.brandLogo} resizeMode="contain" />
             </AnimataPressable>
-            <AnimataPressable haptic={false} style={styles.closeButton} onPress={() => setSidebarOpen(false)} hitSlop={8}>
+            <AnimataPressable accessibilityLabel={t('Fechar menu')} accessibilityRole="button" haptic={false} style={styles.closeButton} onPress={() => setSidebarOpen(false)} hitSlop={8}>
               <X size={19} color={colors.white} strokeWidth={2.2} />
             </AnimataPressable>
           </View>
@@ -183,6 +185,9 @@ export function SidebarDrawer({ items, moduleTitle, accentColor = colors.red }: 
                     </View>
                   ) : null}
                   <AnimataPressable
+                    accessibilityLabel={t(item.label)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                     style={[styles.menuItem, active && { backgroundColor: accentColor, borderColor: accentColor }]}
                     onPress={() => navigate(item.route)}
                   >
@@ -197,6 +202,8 @@ export function SidebarDrawer({ items, moduleTitle, accentColor = colors.red }: 
             })}
 
             <AnimataPressable
+              accessibilityLabel={t('Voltar ao Hub')}
+              accessibilityRole="button"
               style={styles.menuItem}
               onPress={() => {
                 setSidebarOpen(false);
@@ -220,6 +227,8 @@ export function SidebarDrawer({ items, moduleTitle, accentColor = colors.red }: 
 
           {canOpenSupport ? (
             <AnimataPressable
+              accessibilityLabel={t('Central de suporte')}
+              accessibilityRole="button"
               style={styles.supportButton}
               onPress={() => {
                 setSidebarOpen(false);
@@ -237,6 +246,8 @@ export function SidebarDrawer({ items, moduleTitle, accentColor = colors.red }: 
           ) : null}
 
           <AnimataPressable
+            accessibilityLabel={t('Sair')}
+            accessibilityRole="button"
             style={styles.logout}
             onPress={async () => {
               setSidebarOpen(false);
@@ -269,11 +280,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     height: '100%',
     overflow: 'hidden',
-    shadowColor: colors.black,
-    shadowOpacity: 0.24,
-    shadowRadius: 18,
-    shadowOffset: { width: 6, height: 0 },
-    elevation: 16,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '6px 0 18px rgba(0,0,0,0.24)' }
+      : { shadowColor: colors.black, shadowOpacity: 0.24, shadowRadius: 18, shadowOffset: { width: 6, height: 0 }, elevation: 16 }),
   },
   accentGlow: {
     position: 'absolute',
@@ -356,7 +365,7 @@ const styles = StyleSheet.create({
   },
   userRole: {
     color: colors.mutedText,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     marginTop: 3,
     textTransform: 'capitalize',
@@ -372,7 +381,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     color: 'rgba(255,255,255,0.52)',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.7,
     textTransform: 'uppercase',
@@ -428,7 +437,7 @@ const styles = StyleSheet.create({
   securityHintText: {
     flex: 1,
     color: 'rgba(255,255,255,0.48)',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     lineHeight: 15,
   },

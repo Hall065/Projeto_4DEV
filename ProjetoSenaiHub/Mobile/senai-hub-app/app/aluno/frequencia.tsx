@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FileText } from 'lucide-react-native';
 import { ExportModal } from '@/components/common/ExportModal';
-import { AppButton, ListRow, LoadingState, ProgressBar, RingMetric, SurfaceCard } from '@/components/common/VisualPrimitives';
+import { AppButton, FeedbackMessage, ListRow, LoadingState, ProgressBar, RingMetric, SurfaceCard } from '@/components/common/VisualPrimitives';
 import { colors, connectTheme } from '@/constants/colors';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import { exportService } from '@/services/export.service';
-import { studentService, type StudentDashboardData } from '@/services/student.service';
+import { useStudentDashboard } from '@/hooks/useStudentDashboard';
 import { useAuthStore } from '@/stores/auth.store';
 import { useI18n } from '@/hooks/useI18n';
 
@@ -15,20 +15,18 @@ export default function AlunoFrequenciaScreen() {
   const session = useAuthStore((s) => s.session);
   const theme = useThemeColors();
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
-  const [loading, setLoading] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
-  const [data, setData] = useState<StudentDashboardData | null>(null);
-
-  useEffect(() => {
-    if (!session?.userId) return;
-    setLoading(true);
-    studentService
-      .getDashboard(session.userId, month)
-      .then(setData)
-      .finally(() => setLoading(false));
-  }, [month, session?.userId]);
+  const { data, loading, failed, retry } = useStudentDashboard(session?.userId, month);
 
   if (loading) return <LoadingState />;
+  if (failed) return (
+    <View style={styles.content}>
+      <FeedbackMessage variant="danger" message={t('Não foi possível carregar sua frequência.')} />
+      <AppButton label="Tentar novamente" onPress={retry} />
+      <AppButton label="Mês anterior" variant="secondary" onPress={() => setMonth((current) => shiftMonth(current, -1))} />
+      <AppButton label="Próximo" variant="secondary" onPress={() => setMonth((current) => shiftMonth(current, 1))} />
+    </View>
+  );
 
   const frequencias = data?.frequencias ?? [];
   const salario = data?.salario;

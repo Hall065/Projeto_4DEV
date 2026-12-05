@@ -34,7 +34,7 @@ export default function AlunoLayout() {
         brandArea="connect"
         showMenu={false}
         profileRoute="/aluno/perfil"
-        accentColor={theme.isDark ? theme.connectHeader : connectTheme.primary}
+        accentColor={connectTheme.accent}
         notificationCount={notifications.unreadCount}
         onNotificationsPress={() => setNotificationsOpen(true)}
       />

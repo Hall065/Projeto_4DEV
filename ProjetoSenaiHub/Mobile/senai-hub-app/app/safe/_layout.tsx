@@ -54,6 +54,9 @@ export default function SafeLayout() {
   ].filter((item) => canAccessSafeRoute(role, item.route));
   const drawerItems = SAFE_DRAWER_ITEMS.filter((item) => canAccessSafeRoute(role, item.route));
 
+  if (!session?.perfil || !canAccessSafe(session.perfil, session.aplicacoes) ||
+      (isSafePath(pathname) && !canAccessSafeRoute(role, pathname))) return null;
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.appBackground }}>
       <AppHeader

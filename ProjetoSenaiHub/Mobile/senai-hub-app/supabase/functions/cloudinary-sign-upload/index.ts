@@ -1,4 +1,61 @@
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import {
+  authorizeUpload,
+  buildSignedUploadParams,
+  parseUploadPurpose,
+  serializeSignatureParams,
+} from './authorization.ts';
+
+type JsonRecord = Record<string, unknown>;
+// O projeto possui identificadores UUID legados sem os bits RFC de versao/variante.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOWED_FIELDS = new Set(['purpose', 'targetId', 'resourceType', 'mimeType', 'bytes']);
+
+function getAllowedOrigins() {
+  return new Set(
+    (Deno.env.get('CORS_ALLOWED_ORIGINS') ?? '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+  );
+}
+
+function isOriginAllowed(req: Request) {
+  const origin = req.headers.get('origin');
+  return !origin || getAllowedOrigins().has(origin);
+}
+
+function responseHeaders(req: Request) {
+  const origin = req.headers.get('origin');
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Max-Age': '86400',
+    'Cache-Control': 'no-store',
+    'Content-Type': 'application/json',
+    Vary: 'Origin',
+  };
+  if (origin && isOriginAllowed(req)) headers['Access-Control-Allow-Origin'] = origin;
+  return headers;
+}
+
+function json(req: Request, status: number, body: JsonRecord) {
+  return new Response(JSON.stringify(body), { status, headers: responseHeaders(req) });
+}
+
+function bearerToken(req: Request) {
+  return req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? null;
+}
+
+async function readBody(req: Request): Promise<JsonRecord | null> {
+  try {
+    const body = await req.json();
+    return body && typeof body === 'object' && !Array.isArray(body) ? (body as JsonRecord) : null;
+  } catch {
+    return null;
+  }
+}
 
 async function sha256Hex(value: string) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -8,24 +65,91 @@ async function sha256Hex(value: string) {
 }
 
 serve(async (req) => {
+  if (!isOriginAllowed(req)) {
+    return json(req, 403, { error: 'Origem nao permitida.', code: 'origin_not_allowed' });
+  }
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: responseHeaders(req) });
+  }
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405 });
+    return json(req, 405, { error: 'Metodo nao permitido.', code: 'method_not_allowed' });
   }
 
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const apiSecret = Deno.env.get('CLOUDINARY_API_SECRET');
   const apiKey = Deno.env.get('CLOUDINARY_API_KEY');
   const cloudName = Deno.env.get('CLOUDINARY_CLOUD_NAME');
-
-  if (!apiSecret || !apiKey || !cloudName) {
-    return new Response(JSON.stringify({ error: 'Cloudinary nao configurado' }), { status: 500 });
+  const uploadPreset = Deno.env.get('CLOUDINARY_SIGNED_UPLOAD_PRESET');
+  if (!supabaseUrl || !serviceRoleKey || !apiSecret || !apiKey || !cloudName || !uploadPreset) {
+    return json(req, 500, { error: 'Servico indisponivel.', code: 'server_misconfigured' });
   }
 
-  const timestamp = Math.round(Date.now() / 1000);
-  const paramsToSign = `timestamp=${timestamp}${apiSecret}`;
-  const signature = await sha256Hex(paramsToSign);
+  const token = bearerToken(req);
+  if (!token) return json(req, 401, { error: 'Usuario nao autenticado.', code: 'missing_token' });
 
-  return new Response(
-    JSON.stringify({ cloudName, apiKey, signature, timestamp }),
-    { headers: { 'Content-Type': 'application/json' } }
-  );
+  const body = await readBody(req);
+  if (!body || !Object.keys(body).every((field) => ALLOWED_FIELDS.has(field))) {
+    return json(req, 400, { error: 'Solicitacao invalida.', code: 'invalid_request' });
+  }
+  const purpose = parseUploadPurpose(body.purpose);
+  const targetId = typeof body.targetId === 'string' && UUID_PATTERN.test(body.targetId)
+    ? body.targetId
+    : null;
+  if (!purpose || !targetId) {
+    return json(req, 400, { error: 'Solicitacao invalida.', code: 'invalid_request' });
+  }
+
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data: callerData, error: callerError } = await supabase.auth.getUser(token);
+  if (callerError || !callerData.user) {
+    return json(req, 401, { error: 'Sessao invalida.', code: 'invalid_session' });
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .schema('hub')
+    .from('usuarios')
+    .select('tipo_usuario,status')
+    .eq('id', callerData.user.id)
+    .maybeSingle();
+  if (profileError || !profile) {
+    return json(req, 403, { error: 'Perfil sem permissao.', code: 'profile_not_allowed' });
+  }
+
+  const decision = authorizeUpload({
+    callerId: callerData.user.id,
+    callerRole: profile.tipo_usuario,
+    callerStatus: profile.status,
+    purpose,
+    targetId,
+    resourceType: body.resourceType,
+    mimeType: body.mimeType,
+    bytes: body.bytes,
+  });
+  if (!decision.allowed) {
+    return json(req, 403, { error: 'Upload nao autorizado.', code: decision.reason });
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000);
+  const uploadParams = buildSignedUploadParams({
+    callerId: callerData.user.id,
+    purpose,
+    targetId,
+    timestamp,
+    nonce: crypto.randomUUID(),
+    uploadPreset,
+  });
+  const signature = await sha256Hex(`${serializeSignatureParams(uploadParams)}${apiSecret}`);
+
+  return json(req, 200, {
+    apiKey,
+    cloudName,
+    expiresAt: timestamp + 300,
+    ownerId: callerData.user.id,
+    resourceType: 'image',
+    signature,
+    uploadParams,
+  });
 });

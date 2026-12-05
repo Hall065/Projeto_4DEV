@@ -9,6 +9,10 @@ export const passwordSchema = z
   .string()
   .min(6, 'Senha deve ter no mínimo 6 caracteres');
 
+export const newPasswordSchema = z
+  .string()
+  .min(12, 'A nova senha deve ter no mínimo 12 caracteres');
+
 export const loginSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
@@ -20,7 +24,7 @@ export const recuperarSenhaSchema = z.object({
 
 export const redefinirSenhaSchema = z
   .object({
-    password: passwordSchema,
+    password: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {

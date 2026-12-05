@@ -89,6 +89,7 @@ test.describe('SAFE module', () => {
 
     await page.goto('/safe/autorizacoes')
     await expect(page.getByText(/SAFE-2026-0001/i)).toBeVisible()
+    await expect(page.getByRole('button', { name: /SAFE-2026-0001/i })).toBeVisible()
   })
 
   test('SAFE authorizations archive filter is available', async ({ page }) => {
@@ -96,5 +97,25 @@ test.describe('SAFE module', () => {
     await expect(page.getByLabel(/Situação|Status/i)).toBeVisible()
     await page.getByLabel(/Situação|Status/i).selectOption('finalizado')
     await expect(page.getByLabel(/Situação|Status/i)).toHaveValue('finalizado')
+  })
+
+  test('authorization drawer keeps keyboard focus and returns it on close', async ({ page }) => {
+    await page.goto('/safe/autorizacoes')
+    const opener = page.getByRole('button', { name: /nova|new|nueva/i }).first()
+    await expect(opener).toBeVisible()
+    await opener.focus()
+    await page.keyboard.press('Enter')
+
+    const dialog = page.getByRole('dialog', { name: /autoriza|authoriz/i })
+    await expect(dialog).toBeVisible()
+    const close = dialog.getByRole('button', { name: /fechar|close|cerrar/i }).first()
+    await expect(close).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(dialog.locator(':focus')).toHaveCount(1)
+    await page.keyboard.press('Tab')
+    await expect(close).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(opener).toBeFocused()
   })
 })

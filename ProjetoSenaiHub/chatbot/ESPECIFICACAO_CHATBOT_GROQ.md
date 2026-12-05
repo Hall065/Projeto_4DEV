@@ -183,18 +183,20 @@ GROQ_API_KEY=
 GROQ_MODEL=llama-3.3-70b-versatile
 SUPABASE_URL=
 SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
 CHATBOT_PORT=8000
 CHATBOT_ALLOWED_ORIGINS=http://localhost:8081,http://localhost:19006
+CHATBOT_RATE_LIMIT_REQUESTS=20
+CHATBOT_RATE_LIMIT_WINDOW_SECONDS=60
+CHATBOT_MAX_CONCURRENT_PER_USER=2
 ```
 
 Observacoes:
 
 - A Groq recomenda usar a variavel `GROQ_API_KEY`.
-- Se o projeto atual ja possui uma chave com outro nome, como `EXPO_API_GROQ`, o backend pode aceitar esse nome como fallback, mas a recomendacao e migrar/copiar para `GROQ_API_KEY`.
+- O backend aceita somente `GROQ_API_KEY` e carrega somente o `.env` do próprio serviço.
 - Nunca expor a chave da Groq em variavel `EXPO_PUBLIC_*`.
 - Nunca chamar a Groq diretamente pelo app mobile.
-- `SUPABASE_SERVICE_ROLE_KEY` deve ficar somente no backend. Nao usar essa chave no mobile.
+- O chatbot não usa `SUPABASE_SERVICE_ROLE_KEY`; todas as consultas operacionais usam o JWT do usuário e RLS.
 
 ### 5.2 App mobile
 
@@ -619,7 +621,7 @@ from groq import Groq
 
 load_dotenv()
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY") or os.getenv("EXPO_API_GROQ")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 
 if not GROQ_API_KEY:
@@ -840,7 +842,7 @@ Pontos importantes das referencias:
 ## 21. Observacoes finais para a IA implementadora
 
 - Nao colocar chave da Groq no frontend.
-- Nao expor `SUPABASE_SERVICE_ROLE_KEY` no app mobile.
+- Nao adicionar `SUPABASE_SERVICE_ROLE_KEY` ao chatbot; usar JWT do usuário e RLS.
 - Nao deixar o LLM gerar SQL livre.
 - Usar funcoes permitidas para consultar dados.
 - Manter o layout consistente com o design system atual do app.

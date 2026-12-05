@@ -1,11 +1,13 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { CrudModal, type CrudField } from '@/components/common/CrudModal';
-import { FeedbackMessage, SearchField, SurfaceCard } from '@/components/common/VisualPrimitives';
+import { AppButton, SearchField } from '@/components/common/VisualPrimitives';
 import { SafeAuthorizationRow } from '@/components/safe/SafeAuthorizationRow';
-import { ModuleScreen } from '@/components/screens/ModuleScreen';
+import { SafeAuthorizationDetailsModal } from '@/components/safe/SafeAuthorizationDetailsModal';
+import { ModuleListScreen } from '@/components/screens/ModuleListScreen';
 import { useSafeStore } from '@/stores/safe.store';
 import { useI18n } from '@/hooks/useI18n';
+import type { SafeAuthorization } from '@/types/safe.types';
 
 function initialScheduledDate() {
   const value = new Date();
@@ -17,12 +19,16 @@ export default function SafeAuthorizationsScreen() {
   const { t } = useI18n();
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
+  const [selected, setSelected] = useState<SafeAuthorization | null>(null);
   const authorizations = useSafeStore((state) => state.authorizations);
   const students = useSafeStore((state) => state.students);
   const loading = useSafeStore((state) => state.loading);
   const submitting = useSafeStore((state) => state.submittingId === 'create');
   const error = useSafeStore((state) => state.error);
   const loadAuthorizations = useSafeStore((state) => state.loadAuthorizations);
+  const loadMoreAuthorizations = useSafeStore((state) => state.loadMoreAuthorizations);
+  const hasMore = useSafeStore((state) => state.hasMoreAuthorizations);
+  const loadingMore = useSafeStore((state) => state.loadingMore);
   const loadStudents = useSafeStore((state) => state.loadStudents);
   const createAuthorization = useSafeStore((state) => state.createAuthorization);
 
@@ -65,8 +71,8 @@ export default function SafeAuthorizationsScreen() {
 
   return (
     <>
-      <ModuleScreen
-      analysis={{ datasets: { autorizacoes: filtered }, filters: { search }, error }}
+      <ModuleListScreen
+        analysis={{ datasets: { autorizacoes: filtered }, filters: { search }, error }}
         title="Autorizacoes"
         kicker="AQV"
         description="Crie e acompanhe solicitacoes de entrada e saida."
@@ -75,13 +81,15 @@ export default function SafeAuthorizationsScreen() {
         isLoading={loading && authorizations.length === 0}
         isEmpty={!loading && !error && authorizations.length === 0}
         emptyTitle="Nenhuma autorizacao criada"
-      >
-        {error ? <FeedbackMessage variant="danger" message={error} /> : null}
-        <SearchField placeholder={t("Buscar aluno, turma ou protocolo")} value={search} onChangeText={setSearch} />
-        <SurfaceCard title="Solicitacoes" subtitle={String(filtered.length) + ' resultado(s)'}>
-          {filtered.map((item) => <SafeAuthorizationRow key={item.id} item={item} />)}
-        </SurfaceCard>
-      </ModuleScreen>
+        data={filtered}
+        keyExtractor={(item) => item.id}
+        listTitle="Solicitacoes"
+        listSubtitle={String(filtered.length) + ' resultado(s)'}
+        listError={error}
+        header={<SearchField placeholder={t("Buscar aluno, turma ou protocolo")} value={search} onChangeText={setSearch} />}
+        renderItem={({ item }) => <SafeAuthorizationRow item={item} onPress={() => setSelected(item)} />}
+        footer={hasMore ? <AppButton label="Carregar mais" variant="secondary" loading={loadingMore} onPress={() => void loadMoreAuthorizations()} /> : null}
+      />
       <CrudModal
         visible={creating}
         title="Nova autorizacao"
@@ -109,6 +117,7 @@ export default function SafeAuthorizationsScreen() {
           setCreating(false);
         }}
       />
+      <SafeAuthorizationDetailsModal item={selected} onClose={() => setSelected(null)} />
     </>
   );
 }

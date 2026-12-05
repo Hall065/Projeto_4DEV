@@ -110,6 +110,7 @@ export default function GridDashboard() {
 
   return (
     <ModuleScreen
+      heroVariant="dashboard"
       analysis={{ datasets: { chamados, tarefas, estoque } }}
       kicker="SENAI Grid"
       title="Dashboard"

@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BookOpen, CalendarCheck, MapPin, WalletCards } from 'lucide-react-native';
 import { ChartCard, DonutStatusChart, InteractiveBarChart, TrendLineChart } from '@/components/charts';
 import { MetricGrid } from '@/components/common/MetricGrid';
-import { ListRow, LoadingState, MetricTile, Pill, SurfaceCard } from '@/components/common/VisualPrimitives';
+import { AppButton, FeedbackMessage, ListRow, LoadingState, MetricTile, Pill, SurfaceCard } from '@/components/common/VisualPrimitives';
 import { colors, connectTheme } from '@/constants/colors';
 import { useThemeColors } from '@/hooks/useThemeColors';
-import { studentService, type StudentDashboardData } from '@/services/student.service';
+import { useStudentDashboard } from '@/hooks/useStudentDashboard';
+import { ROUTES } from '@/constants/routes';
 import { useAuthStore } from '@/stores/auth.store';
 import { buildDateTrend } from '@/utils/dashboardAnalytics';
 import { useI18n } from '@/hooks/useI18n';
@@ -15,21 +16,22 @@ export default function AlunoDashboardScreen() {
   const { t } = useI18n();
   const session = useAuthStore((s) => s.session);
   const theme = useThemeColors();
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<StudentDashboardData | null>(null);
-
-  useEffect(() => {
-    if (!session?.userId) return;
-    studentService
-      .getDashboard(session.userId)
-      .then(setData)
-      .finally(() => setLoading(false));
-  }, [session?.userId]);
+  const router = useRouter();
+  const { loading, data, failed, retry } = useStudentDashboard(session?.userId);
 
   if (loading) return <LoadingState />;
+  if (failed) return (
+    <View style={styles.content}>
+      <FeedbackMessage variant="danger" message={t('Não foi possível carregar o painel do aluno.')} />
+      <AppButton label="Tentar novamente" onPress={retry} />
+    </View>
+  );
 
   const aluno = data?.aluno;
   const frequencias = data?.frequencias ?? [];
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const todayRecords = frequencias.filter((item) => (item.data_aula ?? item.data)?.slice(0, 10) === today);
   const presentes = frequencias.filter((item) => ['presente', 'p'].includes(item.status.toLowerCase())).length;
   const justificadas = frequencias.filter((item) => ['falta_justificada', 'fj'].includes(item.status.toLowerCase())).length;
   const injustificadas = frequencias.filter((item) => ['falta_injustificada', 'fi'].includes(item.status.toLowerCase())).length;
@@ -55,6 +57,12 @@ export default function AlunoDashboardScreen() {
 
   return (
     <ScrollView style={[styles.container, { backgroundColor: theme.appBackground }]} contentContainerStyle={styles.content}>
+      <SurfaceCard title="Hoje no SENAI" subtitle="Aulas com registro de frequência">
+        {todayRecords.length ? todayRecords.map((item) => (
+          <ListRow key={item.id} title={item.disciplina ?? 'Aula'} meta={item.status} />
+        )) : <Text style={[styles.empty, { color: theme.textMuted }]}>{t('Nenhum lançamento disponível para hoje. A programação de próximas aulas não está disponível nesta tela.')}</Text>}
+        <AppButton label="Ver minha frequência" variant="secondary" onPress={() => router.push(ROUTES.aluno.frequencia as never)} />
+      </SurfaceCard>
       <SurfaceCard title="Meu perfil" subtitle="Dados academicos principais">
         <ListRow
           title={aluno?.nome ?? session?.perfil?.nome ?? 'Aluno'}

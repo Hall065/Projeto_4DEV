@@ -6,6 +6,7 @@ import {
   Animated,
   Easing,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -23,6 +24,8 @@ import {
 } from 'lucide-react-native';
 import { colors } from '@/constants/colors';
 import { interaction, radius, shadow, spacing, touchTarget } from '@/constants/designTokens';
+import { GradientSurface } from '@/components/common/GradientSurface';
+import { CountUp } from '@/components/common/MotionPrimitives';
 import { useI18n } from '@/hooks/useI18n';
 import { useMotionPreference } from '@/hooks/useMotionPreference';
 import { useThemeColors } from '@/hooks/useThemeColors';
@@ -170,7 +173,9 @@ export function AppButton({
   return (
     <AnimatedPressable
       {...props}
+      accessibilityLabel={props.accessibilityLabel ?? t(label)}
       accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled || loading), busy: Boolean(loading) }}
       disabled={disabled || loading}
       wrapperStyle={wrapperStyle}
       style={[
@@ -241,7 +246,7 @@ export function LoadingState({ label = 'Carregando informações...', tone = 'li
   const pulseOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.8] });
 
   return (
-    <View style={styles.loadingWrap}>
+    <View accessibilityLiveRegion="polite" accessibilityRole="progressbar" accessibilityLabel={t(label)} style={styles.loadingWrap}>
       <Animated.View
         style={[
           styles.loadingHalo,
@@ -288,6 +293,8 @@ export function FeedbackMessage({
 
   return (
     <Animated.View
+      accessibilityLiveRegion="polite"
+      accessibilityRole={variant === 'danger' || variant === 'warning' ? 'alert' : 'text'}
       style={[
         styles.feedback,
         {
@@ -344,6 +351,7 @@ export function SurfaceCard({
     >
       {title ? (
         <View style={styles.surfaceHeader}>
+          <View style={styles.surfaceMarker} />
           <View style={styles.surfaceTitleWrap}>
             <Text style={[styles.surfaceTitle, { color: dark ? theme.text : colors.navy }]}>{t(title)}</Text>
             {subtitle ? (
@@ -354,6 +362,9 @@ export function SurfaceCard({
           </View>
           {actionLabel ? (
             <AnimatedPressable
+              accessibilityLabel={t(actionLabel)}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !onActionPress }}
               style={[styles.surfaceAction, { borderColor: dark ? theme.line : colors.border }]}
               onPress={onActionPress}
               disabled={!onActionPress}
@@ -396,23 +407,38 @@ export function MetricTile({
 
   return (
     <Animated.View
+      accessible
+      accessibilityLabel={`${t(label)}: ${value}${hint ? `. ${t(hint)}` : ''}`}
+      accessibilityRole="summary"
       style={[
         styles.metric,
         {
-          borderLeftColor: accent,
-          backgroundColor: dark ? theme.surface : colors.panel,
-          borderColor: dark ? theme.line : colors.border,
+          borderColor: dark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.45)',
         },
         revealStyle,
         style,
       ]}
     >
+      <GradientSurface accent={accent} />
       <View style={styles.metricTop}>
-        <View style={[styles.metricIcon, { backgroundColor: softAccent(accent) }]}>{icon}</View>
-        {hint ? <Text style={[styles.metricHint, { color: dark ? theme.textMuted : colors.grayText }]}>{t(hint)}</Text> : null}
+        <View style={styles.metricCopy}>
+          {typeof value === 'number' ? (
+            <CountUp value={value} style={styles.metricValue} />
+          ) : (
+            <Text style={styles.metricValue}>{value}</Text>
+          )}
+          <Text style={styles.metricLabel}>{t(label)}</Text>
+        </View>
+        <View style={styles.metricIcon}>{icon}</View>
       </View>
-      <Text style={[styles.metricValue, { color: dark ? theme.text : colors.navy }]}>{value}</Text>
-      <Text style={[styles.metricLabel, { color: dark ? theme.textMuted : colors.grayText }]}>{t(label)}</Text>
+      <View style={styles.metricFooter}>
+        <View style={styles.metricSparkline}>
+          {[8, 14, 10, 21, 16, 27, 22, 31].map((height, index) => (
+            <View key={index} style={[styles.metricSparkBar, { height }]} />
+          ))}
+        </View>
+        {hint ? <Text style={styles.metricHint}>{t(hint)}</Text> : null}
+      </View>
     </Animated.View>
   );
 }
@@ -464,7 +490,9 @@ export function SearchField({ placeholder, value, onChangeText, tone = 'light' }
         },
       ]}
     >
-      <Search size={17} color={dark ? theme.textSubtle : colors.grayText} />
+      <View style={[styles.searchIcon, { backgroundColor: dark ? theme.surfaceSoft : '#EDF3FF' }]}>
+        <Search size={17} color={dark ? theme.textSubtle : colors.primary} />
+      </View>
       <TextInput
         accessibilityLabel={t(placeholder)}
         style={[styles.searchInput, { color: dark ? theme.text : colors.navy }]}
@@ -511,8 +539,13 @@ export function ListRow({
   const theme = useThemeColors();
   const { t } = useI18n();
   const dark = tone === 'dark' || theme.isDark;
+  const rowLabel = [title, subtitle, badge, meta]
+    .filter((value): value is string => typeof value === 'string' && value.length > 0)
+    .map((value) => t(value))
+    .join(', ');
   const rowMainContent = (
     <>
+      <View style={[styles.rowAccent, { backgroundColor: accent }]} />
       {imageUri || initials ? (
         <View style={[styles.avatar, { backgroundColor: dark ? theme.surface : softAccent(accent) }]}>
           {imageUri ? (
@@ -523,11 +556,11 @@ export function ListRow({
         </View>
       ) : null}
       <View style={styles.rowBody}>
-        <Text numberOfLines={1} style={[styles.rowTitle, { color: dark ? theme.text : colors.navy }]}>
+        <Text style={[styles.rowTitle, { color: dark ? theme.text : colors.navy }]}>
           {t(title)}
         </Text>
         {subtitle ? (
-          <Text numberOfLines={1} style={[styles.rowSubtitle, { color: dark ? theme.textMuted : colors.grayText }]}>
+          <Text style={[styles.rowSubtitle, { color: dark ? theme.textMuted : colors.grayText }]}>
             {t(subtitle)}
           </Text>
         ) : null}
@@ -584,6 +617,7 @@ export function ListRow({
       <View style={rowStyle}>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={rowLabel}
           style={styles.rowMain}
           onPress={onPress}
         >
@@ -598,6 +632,7 @@ export function ListRow({
     return (
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={rowLabel}
         style={rowStyle}
         onPress={onPress}
       >
@@ -817,25 +852,32 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-    ...shadow.sm,
+    padding: spacing.xl,
+    marginBottom: spacing.lg,
+    overflow: 'hidden',
+    ...shadow.md,
   },
   surfaceDark: {
     backgroundColor: colors.darkPanel,
     borderColor: colors.borderDark,
-    shadowOpacity: 0,
+    ...(Platform.OS === 'web' ? { boxShadow: 'none' } : { shadowOpacity: 0 }),
   },
   surfaceHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 12,
+    gap: 10,
+    marginBottom: 16,
+  },
+  surfaceMarker: {
+    width: 4,
+    height: 34,
+    borderRadius: radius.pill,
+    backgroundColor: colors.red,
   },
   surfaceTitleWrap: { flex: 1 },
-  surfaceTitle: { color: colors.navy, fontSize: 15, fontWeight: '800' },
-  surfaceSubtitle: { marginTop: 3, color: colors.grayText, fontSize: 12 },
+  surfaceTitle: { color: colors.navy, fontSize: 17, lineHeight: 21, fontWeight: '900', letterSpacing: -0.35 },
+  surfaceSubtitle: { marginTop: 4, color: colors.grayText, fontSize: 12, lineHeight: 17 },
   surfaceAction: {
     borderRadius: 6,
     borderWidth: 1,
@@ -844,40 +886,49 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   surfaceActionDark: { borderColor: colors.borderDark },
-  surfaceActionText: { color: colors.navy, fontSize: 11, fontWeight: '800' },
+  surfaceActionText: { color: colors.navy, fontSize: 12, fontWeight: '800' },
   surfaceActionTextDark: { color: colors.white },
   metric: {
     flex: 1,
     minWidth: 128,
-    backgroundColor: colors.panel,
-    borderRadius: radius.lg,
+    minHeight: 146,
+    backgroundColor: colors.navy,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderLeftWidth: 3,
-    borderColor: colors.border,
-    padding: 12,
+    borderColor: 'rgba(255,255,255,0.42)',
+    padding: 15,
+    overflow: 'hidden',
+    ...shadow.md,
   },
   metricDark: {
     backgroundColor: colors.darkPanel,
     borderColor: colors.borderDark,
   },
   metricTop: {
-    minHeight: 28,
+    minHeight: 50,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: 8,
-    marginBottom: 10,
+    marginBottom: 8,
   },
+  metricCopy: { flex: 1, minWidth: 0 },
   metricIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 7,
+    width: 42,
+    height: 42,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.46)',
   },
-  metricHint: { color: colors.grayText, fontSize: 10, fontWeight: '700' },
-  metricValue: { color: colors.navy, fontSize: 24, fontWeight: '900' },
-  metricLabel: { color: colors.grayText, fontSize: 11, marginTop: 2 },
+  metricValue: { color: colors.white, fontSize: 27, lineHeight: 31, fontWeight: '900', letterSpacing: -0.9 },
+  metricLabel: { color: 'rgba(255,255,255,0.88)', fontSize: 12, lineHeight: 17, marginTop: 3, fontWeight: '700' },
+  metricFooter: { minHeight: 34, marginTop: 'auto', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
+  metricSparkline: { height: 32, flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
+  metricSparkBar: { flex: 1, maxWidth: 10, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.30)' },
+  metricHint: { color: colors.white, fontSize: 12, fontWeight: '800', opacity: 0.9 },
   pill: {
     alignSelf: 'flex-start',
     borderRadius: 999,
@@ -885,18 +936,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  pillText: { fontSize: 10, fontWeight: '800' },
+  pillText: { fontSize: 12, fontWeight: '800' },
   search: {
-    minHeight: touchTarget.min,
-    borderRadius: radius.lg,
+    minHeight: 56,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.white,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    marginBottom: 12,
+    gap: 10,
+    paddingHorizontal: 9,
+    marginBottom: 16,
+    ...shadow.sm,
+  },
+  searchIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchDark: {
     backgroundColor: colors.darkPanel,
@@ -905,22 +964,25 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     color: colors.navy,
-    fontSize: 13,
+    fontSize: 14,
     paddingVertical: 8,
   },
   searchInputDark: { color: colors.white },
   row: {
-    minHeight: 62,
+    minHeight: 76,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.white,
-    padding: 10,
-    marginBottom: 8,
+    padding: 12,
+    marginBottom: 10,
+    overflow: 'hidden',
+    ...shadow.sm,
   },
+  rowAccent: { position: 'absolute', left: -12, top: -20, bottom: -20, width: 4, borderRadius: radius.pill },
   rowDark: {
     backgroundColor: colors.darkPanelSoft,
     borderColor: colors.borderDark,
@@ -928,7 +990,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -943,10 +1005,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   rowBody: { flex: 1, minWidth: 0 },
-  rowTitle: { color: colors.navy, fontSize: 13, fontWeight: '800' },
-  rowSubtitle: { color: colors.grayText, fontSize: 11, marginTop: 3 },
+  rowTitle: { color: colors.navy, fontSize: 14, fontWeight: '900' },
+  rowSubtitle: { color: colors.grayText, fontSize: 12, lineHeight: 17, marginTop: 4 },
   rowAside: { alignItems: 'flex-end', gap: 4 },
-  rowMeta: { color: colors.grayText, fontSize: 10, fontWeight: '700' },
+  rowMeta: { color: colors.grayText, fontSize: 12, fontWeight: '700' },
   rowActions: { flexDirection: 'row', gap: 6, zIndex: 2 },
   rowActionButton: {
     width: 30,
@@ -988,7 +1050,7 @@ const styles = StyleSheet.create({
   },
   barTrackDark: { backgroundColor: colors.darkPanelSoft },
   barFill: { width: '100%', borderTopLeftRadius: 7, borderTopRightRadius: 7 },
-  barLabel: { color: colors.grayText, fontSize: 9, fontWeight: '700' },
+  barLabel: { color: colors.grayText, fontSize: 12, fontWeight: '700' },
   ringWrap: { alignItems: 'center', gap: 8 },
   ring: {
     width: 84,
@@ -1001,7 +1063,7 @@ const styles = StyleSheet.create({
   },
   ringDark: { backgroundColor: colors.darkPanelSoft },
   ringValue: { fontSize: 18, fontWeight: '900' },
-  ringLabel: { color: colors.grayText, fontSize: 11, fontWeight: '700', textAlign: 'center' },
+  ringLabel: { color: colors.grayText, fontSize: 12, fontWeight: '700', textAlign: 'center' },
   map: {
     height: 290,
     borderRadius: radius.card,
@@ -1048,7 +1110,7 @@ const styles = StyleSheet.create({
   },
   mapBlockText: {
     color: colors.white,
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '900',
     textAlign: 'center',
   },
@@ -1062,7 +1124,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mapPinText: { fontSize: 10, fontWeight: '900' },
+  mapPinText: { fontSize: 12, fontWeight: '900' },
   fieldPreview: {
     flex: 1,
     minWidth: 120,
@@ -1073,7 +1135,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     backgroundColor: colors.white,
   },
-  fieldLabel: { color: colors.grayText, fontSize: 10, fontWeight: '700' },
+  fieldLabel: { color: colors.grayText, fontSize: 12, fontWeight: '700' },
   fieldValue: { color: colors.navy, fontSize: 12, fontWeight: '800', marginTop: 4 },
   textOnDark: { color: colors.white },
   mutedOnDark: { color: colors.mutedText },

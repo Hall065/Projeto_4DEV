@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import type { KeyboardTypeOptions } from 'react-native';
 import {
   Image,
-  KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -13,10 +11,10 @@ import {
   View,
 } from 'react-native';
 import { Camera, Check, ChevronDown, X } from 'lucide-react-native';
+import { MotionModal } from '@/components/common/MotionModal';
 import { AnimatedPressable, AppButton, FeedbackMessage } from '@/components/common/VisualPrimitives';
 import { colors } from '@/constants/colors';
 import { useI18n } from '@/hooks/useI18n';
-import { useMotionPreference } from '@/hooks/useMotionPreference';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import {
   applyInputMask,
@@ -94,22 +92,28 @@ export function CrudModal({
 }: CrudModalProps) {
   const theme = useThemeColors();
   const { t } = useI18n();
-  const { shouldAnimate } = useMotionPreference();
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [openSelect, setOpenSelect] = useState<string | null>(null);
   const [selectQueries, setSelectQueries] = useState<Record<string, string>>({});
+  const wasVisible = useRef(false);
+  const submitInFlight = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const busy = submitting || Boolean(isSubmitting);
 
   useEffect(() => {
-    if (visible) {
+    if (visible && !wasVisible.current) {
       setValues(formatInitialFormValues(initialValues, fields));
       setError(null);
       setOpenSelect(null);
       setSelectQueries({});
     }
+    wasVisible.current = visible;
   }, [fields, initialValues, visible]);
 
   const handleSubmit = async () => {
+    if (submitInFlight.current || isSubmitting) return;
+
     const missing = fields.find((field) => field.required && !values[field.name]?.trim());
     if (missing) {
       setError(
@@ -124,18 +128,27 @@ export function CrudModal({
       setError(`Preencha o campo ${incomplete.label} no formato correto.`);
       return;
     }
+    submitInFlight.current = true;
+    setSubmitting(true);
     setError(null);
     try {
       await onSubmit(normalizeFormValues(values, fields));
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      submitInFlight.current = false;
+      setSubmitting(false);
     }
+  };
+
+  const handleClose = () => {
+    if (!submitInFlight.current && !isSubmitting) onClose();
   };
 
   const pickImage = async (fieldName: string) => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      setError('Permita acesso Ã galeria para selecionar uma imagem.');
+      setError(t('Permita acesso à galeria para selecionar uma imagem.'));
       return;
     }
 
@@ -158,15 +171,16 @@ export function CrudModal({
   };
 
   return (
-    <Modal visible={visible} animationType={shouldAnimate ? 'slide' : 'none'} transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={[styles.overlay, { backgroundColor: theme.overlay }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
+    <MotionModal
+      visible={visible}
+      placement="bottom"
+      keyboardAvoiding
+      onRequestClose={handleClose}
+      contentStyle={[styles.sheet, { backgroundColor: theme.surface }]}
+    >
           <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.text }]}>{t(title)}</Text>
-            <AnimatedPressable style={[styles.closeButton, { backgroundColor: theme.surfaceSoft }]} onPress={onClose}>
+            <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t(title)}</Text>
+            <AnimatedPressable accessibilityLabel={t('Fechar')} accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} style={[styles.closeButton, { backgroundColor: theme.surfaceSoft }]} onPress={handleClose}>
               <X size={18} color={theme.text} />
             </AnimatedPressable>
           </View>
@@ -222,7 +236,8 @@ export function CrudModal({
                         ]}
                       >
                         <TextInput
-                          accessibilityLabel={field.name}
+                          accessibilityLabel={t(field.label)}
+                          accessibilityHint={field.required ? t('Campo obrigatório') : undefined}
                           style={[styles.selectInput, { color: theme.text }]}
                           placeholder={t(field.placeholder ?? `Selecione ${field.label}`)}
                           placeholderTextColor={theme.textSubtle}
@@ -237,8 +252,9 @@ export function CrudModal({
                           }}
                         />
                         <AnimatedPressable
-                          accessibilityLabel={`Abrir opções de ${field.label}`}
+                          accessibilityLabel={t(`Abrir opções de ${field.label}`)}
                           accessibilityRole="button"
+                          accessibilityState={{ expanded: selectOpen }}
                           style={styles.selectIconButton}
                           onPress={() => {
                             setOpenSelect((current) => (current === field.name ? null : field.name));
@@ -269,6 +285,8 @@ export function CrudModal({
                                     <AnimatedPressable
                                       key={`${field.name}-${option.value || 'empty'}`}
                                       accessibilityRole="button"
+                                      accessibilityLabel={`${t(option.label)}${option.description ? `, ${t(option.description)}` : ''}`}
+                                      accessibilityState={{ selected }}
                                       style={[
                                         styles.selectOption,
                                         selected && { backgroundColor: theme.surfaceSoft },
@@ -281,7 +299,6 @@ export function CrudModal({
                                     >
                                       <View style={styles.selectOptionTextWrap}>
                                         <Text
-                                          numberOfLines={1}
                                           style={[
                                             styles.selectOptionLabel,
                                             { color: selected ? colors.red : theme.text },
@@ -290,7 +307,7 @@ export function CrudModal({
                                           {t(option.label)}
                                         </Text>
                                         {option.description ? (
-                                          <Text numberOfLines={1} style={[styles.selectOptionDescription, { color: theme.textMuted }]}>
+                                          <Text style={[styles.selectOptionDescription, { color: theme.textMuted }]}>
                                             {t(option.description)}
                                           </Text>
                                         ) : null}
@@ -312,7 +329,8 @@ export function CrudModal({
                     </View>
                   ) : (
                     <TextInput
-                      accessibilityLabel={field.name}
+                      accessibilityLabel={t(field.label)}
+                      accessibilityHint={field.required ? t('Campo obrigatório') : undefined}
                       style={[
                         styles.input,
                         {
@@ -344,31 +362,24 @@ export function CrudModal({
                 label="Cancelar"
                 variant="secondary"
                 accent={colors.navy}
-                onPress={onClose}
-                disabled={isSubmitting}
+                onPress={handleClose}
+                disabled={busy}
                 wrapperStyle={styles.actionButtonWrap}
               />
               <AppButton
                 label={submitLabel}
                 accent={colors.red}
                 onPress={handleSubmit}
-                loading={isSubmitting}
+                loading={busy}
                 wrapperStyle={styles.actionButtonWrap}
               />
             </View>
           </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </MotionModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
   sheet: {
     maxHeight: '88%',
     borderTopLeftRadius: 20,
@@ -453,13 +464,13 @@ const styles = StyleSheet.create({
   },
   selectOptionTextWrap: { flex: 1, minWidth: 0 },
   selectOptionLabel: { color: colors.navy, fontSize: 13, fontWeight: '800' },
-  selectOptionDescription: { color: colors.grayText, fontSize: 11, fontWeight: '700', marginTop: 2 },
+  selectOptionDescription: { color: colors.grayText, fontSize: 12, fontWeight: '700', marginTop: 2 },
   emptyOptions: { color: colors.grayText, fontSize: 12, fontWeight: '700', padding: 12 },
   moreOptionsHint: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
     color: colors.grayText,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     paddingHorizontal: 12,
     paddingVertical: 8,

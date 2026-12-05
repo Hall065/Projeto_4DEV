@@ -1,4 +1,4 @@
-import type { AnalysisContext } from '@/lib/chatbotContext';
+import type { AnalysisContext, AssistantSuggestion } from '@/lib/chatbotContext';
 import Constants from 'expo-constants';
 import { supabase } from '@/lib/supabase';
 
@@ -12,6 +12,26 @@ export type ChatMessage = {
   conteudo: string;
   metadata?: Record<string, unknown>;
   created_at?: string;
+};
+
+export type AssistantMetric = {
+  label: string;
+  value: string;
+  detail?: string;
+  evidence_id: string;
+};
+
+export type AssistantAction = {
+  title: string;
+  evidence_ids: string[];
+  priority: 'alta' | 'media' | 'baixa';
+  rationale: string;
+  owner_role: string;
+  deadline: string;
+  dependencies: string;
+  indicator: string;
+  success_criterion: string;
+  review_at: string;
 };
 
 export type ChatConversation = {
@@ -29,14 +49,23 @@ type ChatResponse = {
   metadata?: Record<string, unknown>;
 };
 
+type SuggestionResponse = {
+  suggestions: AssistantSuggestion[];
+  context_fingerprint: string;
+};
+
 const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, string | undefined>;
 const apiUrl =
   process.env.EXPO_PUBLIC_CHATBOT_API_URL ??
   extra.chatbotApiUrl ??
-  'http://localhost:8000';
+  (__DEV__ ? 'http://localhost:8000' : '');
 
 function getBaseUrl() {
-  return apiUrl.replace(/\/+$/, '');
+  const url = apiUrl.trim().replace(/\/+$/, '');
+  if (!url) {
+    throw new Error('O serviço de respostas do Nexus não está configurado nesta versão.');
+  }
+  return url;
 }
 
 async function getAccessToken() {
@@ -49,11 +78,12 @@ async function getAccessToken() {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const baseUrl = getBaseUrl();
   const token = await getAccessToken();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 65000);
   try {
-    const response = await fetch(`${getBaseUrl()}${path}`, {
+    const response = await fetch(`${baseUrl}${path}`, {
       ...options,
       signal: controller.signal,
       headers: {
@@ -77,6 +107,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     return await response.json() as T;
   } catch (error) {
     if (controller.signal.aborted) throw new Error('A consulta demorou demais. Atualize a conversa antes de tentar novamente.');
+    if (error instanceof TypeError) {
+      throw new Error('O serviço de respostas do Nexus está indisponível. Você ainda pode usar os atalhos.');
+    }
     throw error;
   } finally { clearTimeout(timeout); }
 }
@@ -97,12 +130,20 @@ export const chatbotService = {
     return request<ChatMessage[]>(`/conversations/${conversationId}/messages`);
   },
 
-  sendMessage(input: { conversationId?: string | null; message: string; context?: AnalysisContext | null }) {
+  listSuggestions(context: AnalysisContext) {
+    return request<SuggestionResponse>('/suggestions', {
+      method: 'POST',
+      body: JSON.stringify(context),
+    });
+  },
+
+  sendMessage(input: { conversationId?: string | null; message: string; suggestionId?: string; context?: AnalysisContext | null }) {
     return request<ChatResponse>('/chat', {
       method: 'POST',
       body: JSON.stringify({
         conversation_id: input.conversationId ?? null,
         message: input.message,
+        suggestion_id: input.suggestionId ?? null,
         page_context: input.context ?? null,
       }),
     });

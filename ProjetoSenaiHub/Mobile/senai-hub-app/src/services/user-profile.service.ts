@@ -9,7 +9,6 @@ type CreateUserProfileInput = {
   telefone?: string | null;
   cpf?: string | null;
   status?: string | null;
-  allowPasswordUpdate?: boolean;
 };
 
 type CreateUserProfileResponse = {
@@ -17,8 +16,16 @@ type CreateUserProfileResponse = {
   error?: string;
 };
 
-const DEFAULT_TEMPORARY_PASSWORD = 'Senai@123456';
-const MIN_PASSWORD_LENGTH = 6;
+type UpdateUserProfileInput = {
+  nome?: string | null;
+  tipoUsuario?: string | null;
+  emailInstitucional?: string | null;
+  telefone?: string | null;
+  cpf?: string | null;
+  status?: string | null;
+};
+
+const MIN_PASSWORD_LENGTH = 12;
 
 function nullIfEmpty(value?: string | null) {
   const normalized = value?.trim();
@@ -64,7 +71,7 @@ export async function createAuthUserProfile(input: CreateUserProfileInput): Prom
     throw new Error('Entre novamente com uma conta administradora antes de cadastrar usuarios.');
   }
 
-  const password = normalizePassword(input.senha) ?? DEFAULT_TEMPORARY_PASSWORD;
+  const password = normalizePassword(input.senha);
 
   const response = await fetch(`${supabaseUrl}/functions/v1/create-user-profile`, {
     method: 'POST',
@@ -76,14 +83,13 @@ export async function createAuthUserProfile(input: CreateUserProfileInput): Prom
     body: JSON.stringify({
       action: 'create',
       email,
-      password,
+      ...(password ? { password } : {}),
       nome,
       tipo_usuario: input.tipoUsuario,
       email_institucional: email,
       telefone: nullIfEmpty(input.telefone),
       cpf: nullIfEmpty(input.cpf),
       status: nullIfEmpty(input.status) ?? 'ativo',
-      allow_password_update: input.allowPasswordUpdate === true,
     }),
   });
 
@@ -137,6 +143,40 @@ export async function updateAuthUserPassword(userId: string, senha?: string | nu
   if (data.error) {
     throw new Error(data.error);
   }
+}
+
+export async function updateAuthUserProfile(userId: string, input: UpdateUserProfileInput): Promise<void> {
+  const normalizedUserId = userId.trim();
+  if (!normalizedUserId) throw new Error('Informe o usuario que sera atualizado.');
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) {
+    throw new Error('Entre novamente com uma conta administradora antes de alterar usuarios.');
+  }
+
+  const response = await fetch(`${supabaseUrl}/functions/v1/create-user-profile`, {
+    method: 'POST',
+    headers: {
+      apikey: supabaseAnonKey,
+      authorization: `Bearer ${accessToken}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      action: 'update_profile',
+      user_id: normalizedUserId,
+      nome: nullIfEmpty(input.nome),
+      tipo_usuario: nullIfEmpty(input.tipoUsuario),
+      email_institucional: nullIfEmpty(input.emailInstitucional),
+      telefone: nullIfEmpty(input.telefone),
+      cpf: nullIfEmpty(input.cpf),
+      status: nullIfEmpty(input.status),
+    }),
+  });
+
+  if (!response.ok) throw new Error(await getFunctionErrorMessage(response));
+  const data = (await response.json()) as CreateUserProfileResponse;
+  if (data.error) throw new Error(data.error);
 }
 
 export async function deleteAuthUserProfile(userId: string): Promise<void> {

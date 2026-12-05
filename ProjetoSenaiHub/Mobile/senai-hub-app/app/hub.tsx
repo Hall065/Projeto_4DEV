@@ -16,7 +16,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { AnimataPressable, AtmosphericGlow } from '@/components/common/AnimataPrimitives';
-import { FeedbackMessage } from '@/components/common/VisualPrimitives';
+import { AppButton, FeedbackMessage, SurfaceCard } from '@/components/common/VisualPrimitives';
 import { Reveal, StaggerList } from '@/components/common/MotionPrimitives';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { NotificationsModal } from '@/components/notifications/NotificationsModal';
@@ -27,6 +27,7 @@ import { useI18n } from '@/hooks/useI18n';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import { canAccessConnect, canAccessGrid, canAccessSafe } from '@/lib/permissions';
+import { getOperationalShortcuts } from '@/lib/operationalShortcuts';
 import { useAuthStore } from '@/stores/auth.store';
 
 const connectCardImage = require('../assets/brand/hub-connect-card.png');
@@ -58,7 +59,7 @@ function AppCard({ title, description, accent, onPress, logo, image }: AppCardPr
         <View style={[styles.imageWash, { backgroundColor: accent }]} />
         <View style={styles.imageLabel}>
           <Sparkles size={13} color={colors.white} />
-          <Text style={styles.imageLabelText}>{t('Experi?ncia integrada')}</Text>
+          <Text style={styles.imageLabelText}>{t('Experiência integrada')}</Text>
         </View>
         <View style={[styles.floatingLogo, { borderColor: `${accent}55` }]}>
           <Image source={logo} style={styles.floatingLogoImage} resizeMode="contain" />
@@ -101,6 +102,7 @@ export default function HubScreen() {
 
   if (!session?.perfil) return null;
 
+  const shortcuts = getOperationalShortcuts(session);
   const apps = [];
   if (canAccessConnect(session.perfil, session.aplicacoes)) {
     apps.push({
@@ -176,8 +178,8 @@ export default function HubScreen() {
             </View>
 
             <Text style={styles.heroEyebrow}>{t('Bem-vindo')}, {session.perfil.nome.split(' ')[0]}</Text>
-            <Text style={styles.heroTitle}>SENAI</Text>
-            <Text style={styles.heroTitleAccent}>HUB</Text>
+            <Text style={styles.heroTitle}>{t('SENAI')}</Text>
+            <Text style={styles.heroTitleAccent}>{t('HUB')}</Text>
             <Text style={styles.heroDescription}>
               {t('Um login. Todos os sistemas certos para o seu perfil.')}
             </Text>
@@ -195,6 +197,14 @@ export default function HubScreen() {
             </View>
           </View>
         </Reveal>
+
+        {shortcuts.length > 0 && (
+          <SurfaceCard title="Ações rápidas" style={{ marginTop: 16 }}>
+            {shortcuts.map(({ label, pathname, params }) => (
+              <AppButton key={label} label={label} variant="secondary" onPress={() => router.push({ pathname, params })} />
+            ))}
+          </SurfaceCard>
+        )}
 
         <Reveal delay={40} style={styles.sectionHeading}>
           <View>
@@ -268,7 +278,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
   },
-  livePillText: { color: colors.white, fontSize: 10, fontWeight: '800', letterSpacing: 0.7, textTransform: 'uppercase' },
+  livePillText: { color: colors.white, fontSize: 12, fontWeight: '800', letterSpacing: 0.7, textTransform: 'uppercase' },
   logoutWrapper: { borderRadius: radius.pill },
   logoutAction: {
     width: 38,
@@ -280,17 +290,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heroEyebrow: { marginTop: 38, color: 'rgba(255,255,255,0.58)', fontSize: 11, fontWeight: '800', letterSpacing: 2, textTransform: 'uppercase' },
+  heroEyebrow: { marginTop: 38, color: 'rgba(255,255,255,0.58)', fontSize: 12, fontWeight: '800', letterSpacing: 2, textTransform: 'uppercase' },
   heroTitle: { marginTop: 7, color: colors.white, fontSize: 58, lineHeight: 55, fontWeight: '900', letterSpacing: -3 },
   heroTitleAccent: { color: colors.red, fontSize: 58, lineHeight: 55, fontWeight: '900', letterSpacing: -3 },
   heroDescription: { marginTop: 15, maxWidth: 270, color: 'rgba(255,255,255,0.72)', fontSize: 14, lineHeight: 20, fontWeight: '500' },
   heroFooter: { marginTop: 'auto', paddingTop: 22, flexDirection: 'row', alignItems: 'flex-end' },
   heroMetricValue: { color: colors.white, fontSize: 24, fontWeight: '900' },
   heroMetricValueSmall: { color: colors.white, fontSize: 12, fontWeight: '900', letterSpacing: 0.8 },
-  heroMetricLabel: { marginTop: 2, color: 'rgba(255,255,255,0.45)', fontSize: 9, fontWeight: '700', textTransform: 'uppercase' },
+  heroMetricLabel: { marginTop: 2, color: 'rgba(255,255,255,0.45)', fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
   heroRule: { width: 1, height: 34, marginHorizontal: 16, backgroundColor: 'rgba(255,255,255,0.14)' },
   sectionHeading: { marginTop: 8, marginBottom: 17, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.7 },
+  sectionEyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 1.7 },
   sectionTitle: { marginTop: 4, fontSize: 24, fontWeight: '900', letterSpacing: -0.8 },
   layersBadge: { width: 40, height: 40, borderRadius: radius.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   cards: { gap: 18, paddingHorizontal: 18 },
@@ -299,7 +309,7 @@ const styles = StyleSheet.create({
   illustrationImage: { width: '100%', height: '100%' },
   imageWash: { ...StyleSheet.absoluteFillObject, opacity: 0.28 },
   imageLabel: { position: 'absolute', left: 14, top: 14, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: 'rgba(3,18,37,0.78)', flexDirection: 'row', alignItems: 'center', gap: 6 },
-  imageLabelText: { color: colors.white, fontSize: 9, fontWeight: '800', letterSpacing: 0.7, textTransform: 'uppercase' },
+  imageLabelText: { color: colors.white, fontSize: 12, fontWeight: '800', letterSpacing: 0.7, textTransform: 'uppercase' },
   floatingLogo: { position: 'absolute', left: 16, bottom: 16, width: 58, height: 58, borderRadius: radius.xl, borderWidth: 1, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center', justifyContent: 'center' },
   floatingLogoImage: { width: 36, height: 36 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18 },
@@ -309,7 +319,7 @@ const styles = StyleSheet.create({
   cardTitle: { color: colors.navy, fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
   cardDesc: { color: colors.grayText, fontSize: 13, lineHeight: 19, marginTop: 4 },
   cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 15, paddingHorizontal: 18 },
-  cardMetaText: { color: colors.grayText, fontSize: 11, fontWeight: '700' },
+  cardMetaText: { color: colors.grayText, fontSize: 12, fontWeight: '700' },
   accessBtn: { minHeight: 48, marginHorizontal: 18, marginTop: 15, marginBottom: 18, borderRadius: radius.lg, backgroundColor: colors.navy, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
   accessBtnText: { color: colors.white, fontSize: 13, fontWeight: '900' },
   emptyMessage: { marginHorizontal: 18, marginTop: 6 },

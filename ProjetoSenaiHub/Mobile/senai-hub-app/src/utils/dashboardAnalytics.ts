@@ -36,6 +36,7 @@ export function buildDateTrend<T extends object>(
     .slice(-limit)
     .map(([date, value]) => ({
       label: `${options?.labelPrefix ?? ''}${formatShortDate(date)}`,
+      dateKey: date,
       value,
       color: colors.blue,
     }));
@@ -45,7 +46,7 @@ export function buildMonthTotals<T extends object>(
   items: T[],
   dateKeys: string[],
   valueSelector: (item: T) => number,
-  options?: { limit?: number }
+  options?: { limit?: number; formatMonth?: (month: string) => string }
 ): ChartDatum[] {
   const limit = options?.limit ?? 5;
   const buckets = new Map<string, number>();
@@ -62,7 +63,7 @@ export function buildMonthTotals<T extends object>(
     .sort(([a], [b]) => a.localeCompare(b))
     .slice(-limit)
     .map(([month, value], index) => ({
-      label: formatShortMonth(month),
+      label: options?.formatMonth?.(month) ?? formatShortMonth(month),
       value: Math.round(value),
       color: chartColors[index % chartColors.length],
     }));
@@ -105,7 +106,7 @@ function normalizeDateKey(value?: string | null) {
 function normalizeMonthKey(value?: string | null) {
   if (!value) return null;
   const normalized = value.slice(0, 7);
-  return /^\d{4}-\d{2}$/.test(normalized) ? normalized : normalizeDateKey(value)?.slice(0, 7) ?? null;
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(normalized) ? normalized : null;
 }
 
 function formatShortDate(value: string) {

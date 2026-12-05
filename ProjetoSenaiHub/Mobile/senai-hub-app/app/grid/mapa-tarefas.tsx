@@ -19,7 +19,7 @@ import {
   SurfaceCard,
 } from '@/components/common/VisualPrimitives';
 import { AdvancedFilterPanel, FilterChoice, FilterTextField } from '@/components/common/AdvancedFilters';
-import { CampusMap3DContainer } from '@/components/maps/CampusMap3D';
+import { LazyCampusMap3DContainer } from '@/components/maps/LazyCampusMap3D';
 import { ModuleScreen } from '@/components/screens/ModuleScreen';
 import { colors, gridTheme } from '@/constants/colors';
 import { CHAMADO_PRIORIDADE_OPTIONS } from '@/constants/form-options';
@@ -240,7 +240,7 @@ export default function MapaTarefasScreen() {
         title="Mapa 3D do campus"
         subtitle={`${filteredMarkers.length} atendimento(s) visiveis com os filtros atuais`}
       >
-        <CampusMap3DContainer
+        <LazyCampusMap3DContainer
           ticketMarkers={filteredMarkers}
           highlightTicketId={selectedMarkerId}
           onSelectTicket={setSelectedMarkerId}

@@ -51,11 +51,11 @@ const styles = StyleSheet.create({
   },
   label: {
     maxWidth: 120,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   value: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
   },
 });

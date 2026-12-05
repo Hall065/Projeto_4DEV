@@ -92,10 +92,23 @@ class ContextTests(unittest.TestCase):
         with self.assertRaises(ValidationError): PageContext(route='/grid', filters={'text': 'x'*2600})
 
     def test_references_validated_in_text_and_actions(self):
-        context = {'evidencias': [{'id': 'chamados:resumo'}]}
-        valid = {'answer': 'Sem registros [chamados:resumo]', 'evidence_ids': ['chamados:resumo'], 'actions': []}
+        context = {'pagina': {'route': '/grid/chamados'}, 'evidencias': [{'id': 'chamados:resumo'}]}
+        valid = {
+            'answer': 'Sem registros [chamados:resumo]',
+            'headline': 'Recorte sem registros',
+            'summary': ['Nenhum chamado foi encontrado no recorte.'],
+            'metrics': [{'label': 'Chamados', 'value': '0', 'evidence_id': 'chamados:resumo'}],
+            'evidence_ids': ['chamados:resumo'],
+            'actions': [],
+            'follow_up_suggestions': ['grid_overview'],
+        }
         self.assertEqual(validate_answer(json.dumps(valid), context)['answer'], valid['answer'])
-        for bad in [dict(valid, evidence_ids=['fake:1']), dict(valid, answer='Fato [fake:1]')]:
+        for bad in [
+            dict(valid, evidence_ids=['fake:1']),
+            dict(valid, answer='Fato [fake:1]'),
+            dict(valid, follow_up_suggestions=['unsafe_action']),
+            dict(valid, metrics=[{'label': 'Inventado', 'value': '99', 'evidence_id': 'fake:1'}]),
+        ]:
             with self.assertRaises(ValueError): validate_answer(json.dumps(bad), context)
 
     def test_provider_text_lists_are_preserved(self):

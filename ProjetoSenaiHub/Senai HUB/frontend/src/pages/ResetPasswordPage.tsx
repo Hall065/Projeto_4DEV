@@ -68,12 +68,14 @@ export function ResetPasswordPage() {
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         <AuthField
+          id="reset-password"
           label={t('auth.newPassword')}
           type={showPassword ? 'text' : 'password'}
           icon={Lock}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="new-password"
+          aria-describedby={error ? 'reset-error' : undefined}
           required
           rightSlot={
             <PasswordToggle
@@ -86,16 +88,18 @@ export function ResetPasswordPage() {
         />
 
         <AuthField
+          id="reset-confirmation"
           label={t('auth.confirmPassword')}
           type={showPassword ? 'text' : 'password'}
           icon={Lock}
           value={passwordConfirmation}
           onChange={(e) => setPasswordConfirmation(e.target.value)}
           autoComplete="new-password"
+          aria-describedby={error ? 'reset-error' : undefined}
           required
         />
 
-        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p id="reset-error" role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
         <AuthButton isLoading={isSubmitting}>{t('auth.resetSubmit')}</AuthButton>
       </form>

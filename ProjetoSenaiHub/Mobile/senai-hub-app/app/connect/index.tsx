@@ -2,7 +2,10 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BookOpen, BriefcaseBusiness, CalendarCheck, CircleDollarSign, FileText, GraduationCap, Users } from 'lucide-react-native';
-import { ChartCard, DonutStatusChart, InteractiveBarChart, TrendLineChart } from '@/components/charts';
+import { ChartCard, DonutStatusChart, InteractiveBarChart } from '@/components/charts';
+import { AttendanceReportChart, CourseRankingChart } from '@/components/charts/ConnectReportCharts';
+import { reportColors } from '@/components/charts/reportColors';
+import { StatusCompositionChart } from '@/components/charts/StatusCompositionChart';
 import { MetricGrid } from '@/components/common/MetricGrid';
 import {
   AppButton,
@@ -18,6 +21,7 @@ import { colors, connectTheme } from '@/constants/colors';
 import { ROUTES } from '@/constants/routes';
 import { useEmpresaContext } from '@/hooks/useEmpresaContext';
 import { useThemeColors } from '@/hooks/useThemeColors';
+import { useAuthStore } from '@/stores/auth.store';
 import {
   getEmpresaDashboardMetrics,
   listContratosByEmpresaId,
@@ -26,16 +30,26 @@ import {
 } from '@/services/empresa.service';
 import { connectService } from '@/services/connect.service';
 import type { ContratoAluno, Curso, FrequenciaRegistro, SalarioAluno, Turma } from '@/types/connect.types';
-import { buildDateTrend, buildMonthTotals, countByStatus, percent, topGroups } from '@/utils/dashboardAnalytics';
+import { buildMonthTotals, countByStatus, percent, topGroups } from '@/utils/dashboardAnalytics';
 import { useI18n } from '@/hooks/useI18n';
 
+const reportMonthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
 export default function ConnectDashboard() {
+  const userId = useAuthStore((state) => state.session?.userId);
+  return <ConnectDashboardContent key={userId} />;
+}
+
+function ConnectDashboardContent() {
   const { t } = useI18n();
   const router = useRouter();
   const theme = useThemeColors();
   const themedTone = theme.isDark ? 'dark' : 'light';
+  const palette = reportColors[themedTone];
   const { isEmpresa, empresa, empresaId, loading: empresaLoading } = useEmpresaContext();
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [metrics, setMetrics] = useState({
     totalAlunos: 0,
     totalProfessores: 0,
@@ -56,8 +70,12 @@ export default function ConnectDashboard() {
   const [turmas, setTurmas] = useState<Turma[]>([]);
 
   useEffect(() => {
+    if (isEmpresa && !empresaId) return;
+    let active = true;
+
     async function load() {
       setLoading(true);
+      setLoadFailed(false);
       try {
         if (isEmpresa && empresaId) {
           const [dashboardMetrics, contratosData, frequenciasData, salariosData] = await Promise.all([
@@ -66,6 +84,7 @@ export default function ConnectDashboard() {
             listFrequenciasByEmpresaId(empresaId),
             listSalariosByEmpresaId(empresaId),
           ]);
+          if (!active) return;
           setEmpresaMetrics(dashboardMetrics);
           setContratos(contratosData);
           setFrequencias(frequenciasData);
@@ -81,6 +100,7 @@ export default function ConnectDashboard() {
           connectService.listContratos(),
           connectService.listSalarios(),
         ]);
+        if (!active) return;
         setMetrics(dashboardMetrics);
         setCursos(cursosData);
         setTurmas(turmasData);
@@ -88,27 +108,38 @@ export default function ConnectDashboard() {
         setContratos(contratosData);
         setSalarios(salariosData);
       } catch {
-        setMetrics({ totalAlunos: 0, totalProfessores: 0, totalTurmas: 0, totalCursos: 0 });
-        setEmpresaMetrics({
-          totalContratos: 0,
-          contratosAtivos: 0,
-          totalAlunos: 0,
-          totalFrequencias: 0,
-          totalSalarios: 0,
-        });
-        setContratos([]);
-        setFrequencias([]);
-        setSalarios([]);
-        setCursos([]);
-        setTurmas([]);
+        if (active) setLoadFailed(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     load();
-  }, [empresaId, isEmpresa]);
+    return () => { active = false; };
+  }, [empresaId, isEmpresa, loadAttempt]);
 
-  const screenLoading = loading || (isEmpresa && empresaLoading);
+  const missingCompany = isEmpresa && !empresaLoading && !empresaId;
+  const screenLoading = !missingCompany && (loading || (isEmpresa && empresaLoading));
+  const reportError = loadFailed ? t('Não foi possível carregar os dados do Connect.') : null;
+
+  if (missingCompany || (reportError && !screenLoading)) {
+    return (
+      <ModuleScreen
+        kicker="SENAI Connect"
+        title={isEmpresa ? 'Portal da empresa' : 'Visão geral'}
+        description="Dashboard acadêmico do SENAI Connect."
+        analysis={{ error: reportError ?? t('Empresa vinculada não encontrada.') }}
+        showSyncMessage={false}
+      >
+        <FeedbackMessage
+          variant="danger"
+          message={reportError ?? t('Não foi possível identificar a empresa vinculada ao seu usuário. Verifique se o e-mail de login corresponde ao cadastro da empresa.')}
+        />
+        {reportError ? (
+          <AppButton label="Tentar novamente" variant="secondary" onPress={() => setLoadAttempt((attempt) => attempt + 1)} />
+        ) : null}
+      </ModuleScreen>
+    );
+  }
 
   const contratosPorStatus = [
     { label: 'Ativos', value: contratos.filter((contrato) => contrato.status === 'ativo').length, color: colors.green },
@@ -121,43 +152,40 @@ export default function ConnectDashboard() {
   ];
 
   const cursosPorPeriodo = [
-    { label: 'Manhã', value: cursos.filter((c) => c.periodo === 'manha').length, color: colors.blue },
-    { label: 'Tarde', value: cursos.filter((c) => c.periodo === 'tarde').length, color: connectTheme.accent },
-    { label: 'Noite', value: cursos.filter((c) => c.periodo === 'noite').length, color: colors.orange },
-    { label: 'Integral', value: cursos.filter((c) => c.periodo === 'integral').length, color: colors.green },
+    { label: t('Manhã'), value: cursos.filter((c) => c.periodo === 'manha').length },
+    { label: t('Tarde'), value: cursos.filter((c) => c.periodo === 'tarde').length },
+    { label: t('Noite'), value: cursos.filter((c) => c.periodo === 'noite').length },
+    { label: t('Integral'), value: cursos.filter((c) => c.periodo === 'integral').length },
   ];
-  const frequenciaStatus = countByStatus(frequencias, [
-    { label: 'Presencas', status: ['presente', 'P'], color: colors.green },
-    { label: 'Justificadas', status: ['falta_justificada', 'FJ'], color: colors.orange },
-    { label: 'Injustificadas', status: ['falta_injustificada', 'FI'], color: colors.red },
+  const frequenciaStatus = countByStatus(frequencias.map(({ status }) => ({ status: typeof status === 'string' ? status.trim().toLowerCase() : null })), [
+    { label: t('Presenças'), status: ['presente', 'p', 'present'], color: palette.present },
+    { label: t('Faltas justificadas'), status: ['falta_justificada', 'fj', 'justified'], color: palette.justified },
+    { label: t('Faltas injustificadas'), status: ['falta_injustificada', 'fi', 'absent'], color: palette.absent },
   ]);
-  const presentes = frequencias.filter((item) => item.status === 'presente' || item.status === 'P').length;
-  const presencaGeral = percent(presentes, frequencias.length);
-  const frequenciaTrend = buildDateTrend(frequencias, ['data_aula', 'data'], { limit: 6 });
+  const classifiedCount = frequenciaStatus.reduce((sum, item) => sum + item.value, 0);
+  const unknownCount = frequencias.length - classifiedCount;
+  const presenceSummary = classifiedCount
+    ? `${percent(frequenciaStatus[0].value, classifiedCount)}% ${t('de presença')} · ${classifiedCount} ${t('registros classificados')}`
+    : t('Sem registros classificados');
+  const attendanceSummary = `${presenceSummary}${unknownCount ? ` · ${unknownCount} ${t('sem classificação')}` : ''}`;
   const salariosPorMes = buildMonthTotals(
     salarios,
     ['mes_referencia', 'mes'],
     (item) => item.salario_final ?? item.salario_base ?? 0,
-    { limit: 5 }
+    { limit: 5, formatMonth: (month) => reportMonthFormat.format(new Date(`${month}-01T00:00:00Z`)) }
   );
-  const turmasPorCurso = topGroups(turmas, (turma) => turma.curso_nome, { limit: 5, fallbackLabel: 'Sem curso' });
+  const turmasPorCurso = topGroups(turmas, (turma) => turma.curso_nome, { limit: turmas.length, fallbackLabel: t('Sem curso') });
 
   if (isEmpresa) {
     return (
       <ModuleScreen
+        heroVariant="dashboard"
       analysis={{ datasets: { cursos, turmas, frequencias, contratos, salarios }, filters: { empresaId }, limitations: ["Totais gerais de alunos e professores do painel não estão incluídos neste recorte de registros."] }}
         kicker="SENAI Connect"
         title="Portal da empresa"
         description={`Acompanhe contratos, frequência e salários dos aprendizes de ${empresa?.nome ?? 'sua empresa'}.`}
         isLoading={screenLoading}
       >
-        {isEmpresa && !empresa && !screenLoading ? (
-          <FeedbackMessage
-            variant="warning"
-            message="Não foi possível identificar a empresa vinculada ao seu usuário. Verifique se o e-mail de login corresponde ao cadastro da empresa."
-          />
-        ) : null}
-
         <SurfaceCard tone={themedTone} title={empresa?.nome ?? 'Empresa parceira'} subtitle="Resumo dos aprendizes vinculados">
           <View style={styles.heroContent}>
             <RingMetric value={empresaMetrics.totalAlunos} label="aprendizes" accent={connectTheme.accent} tone={themedTone} />
@@ -192,10 +220,15 @@ export default function ConnectDashboard() {
         <ChartCard
           title="Presenca dos aprendizes"
           subtitle="Composicao real dos lancamentos"
-          empty={frequencias.length === 0}
-          summary={`${presencaGeral}% de presenca em ${frequencias.length} registros`}
+          reportKind="composition"
+          loading={screenLoading}
+          error={reportError}
+          empty={classifiedCount === 0}
+          emptyTitle={unknownCount ? 'Registros de frequência sem classificação' : undefined}
+          emptyDescription={unknownCount ? 'Confira a classificação dos registros na tela de Frequência.' : undefined}
+          summary={attendanceSummary}
         >
-          <DonutStatusChart data={frequenciaStatus} />
+          <StatusCompositionChart data={frequenciaStatus} />
         </ChartCard>
 
         <ChartCard
@@ -256,6 +289,7 @@ export default function ConnectDashboard() {
 
   return (
     <ModuleScreen
+      heroVariant="dashboard"
       analysis={{ datasets: { cursos, turmas, frequencias, contratos, salarios }, filters: { empresaId }, limitations: ["Totais gerais de alunos e professores do painel não estão incluídos neste recorte de registros."] }}
       kicker="SENAI Connect"
       title="Visão geral"
@@ -289,32 +323,32 @@ export default function ConnectDashboard() {
           <AppButton
             label="Alunos"
             variant="secondary"
-            accent={connectTheme.accent}
-            icon={<Users size={16} color={connectTheme.accent} />}
+            accent={palette.muted}
+            icon={<Users size={18} color={palette.muted} />}
             onPress={() => router.push(ROUTES.connect.alunos as never)}
             wrapperStyle={styles.quickButton}
           />
           <AppButton
             label="Turmas"
             variant="secondary"
-            accent={colors.blue}
-            icon={<GraduationCap size={16} color={colors.blue} />}
+            accent={palette.muted}
+            icon={<GraduationCap size={18} color={palette.muted} />}
             onPress={() => router.push(ROUTES.connect.turmas as never)}
             wrapperStyle={styles.quickButton}
           />
           <AppButton
             label="Frequência"
             variant="secondary"
-            accent={colors.orange}
-            icon={<CalendarCheck size={16} color={colors.orange} />}
+            accent={palette.muted}
+            icon={<CalendarCheck size={18} color={palette.muted} />}
             onPress={() => router.push(ROUTES.connect.frequencia as never)}
             wrapperStyle={styles.quickButton}
           />
           <AppButton
             label="Cursos"
             variant="secondary"
-            accent={colors.green}
-            icon={<BookOpen size={16} color={colors.green} />}
+            accent={palette.muted}
+            icon={<BookOpen size={18} color={palette.muted} />}
             onPress={() => router.push(ROUTES.connect.cursos as never)}
             wrapperStyle={styles.quickButton}
           />
@@ -323,47 +357,63 @@ export default function ConnectDashboard() {
 
       <ChartCard
         title="Cursos por período"
+        reportKind="bar"
+        loading={screenLoading}
+        error={reportError}
         subtitle="Distribuição real do catálogo"
         empty={cursos.length === 0}
         summary={`${cursos.length} cursos analisados por periodo`}
       >
-        <InteractiveBarChart data={cursosPorPeriodo} />
+        <InteractiveBarChart data={cursosPorPeriodo} variant="report" />
       </ChartCard>
 
       <ChartCard
-        title="Frequencia geral"
-        subtitle="Presencas, justificativas e faltas"
+        title="Frequência geral"
+        subtitle="Presenças, justificativas e faltas"
+        reportKind="composition"
+        loading={screenLoading}
+        error={reportError}
+        empty={classifiedCount === 0}
+        emptyTitle={unknownCount ? 'Registros de frequência sem classificação' : undefined}
+        emptyDescription={unknownCount ? 'Confira a classificação dos registros na tela de Frequência.' : undefined}
+        summary={attendanceSummary}
+      >
+        <StatusCompositionChart data={frequenciaStatus} />
+      </ChartCard>
+
+      <ChartCard
+        title="Frequência ao longo do tempo"
+        subtitle="Acompanhe os lançamentos e a taxa de presença por dia."
+        reportKind="line"
+        loading={screenLoading}
+        error={reportError}
         empty={frequencias.length === 0}
-        summary={`${presencaGeral}% de presenca em ${frequencias.length} registros`}
       >
-        <DonutStatusChart data={frequenciaStatus} />
-      </ChartCard>
-
-      <ChartCard
-        title="Lancamentos por data"
-        subtitle="Evolucao recente das chamadas"
-        empty={frequenciaTrend.length === 0}
-        summary={`${frequenciaTrend.length} pontos recentes com registros de frequencia`}
-      >
-        <TrendLineChart data={frequenciaTrend} color={colors.green} />
+        <AttendanceReportChart records={frequencias} />
       </ChartCard>
 
       <ChartCard
         title="Turmas por curso"
+        reportKind="bar"
+        loading={screenLoading}
+        error={reportError}
         subtitle="Cursos com mais turmas cadastradas"
         empty={turmasPorCurso.length === 0}
         summary={`${turmas.length} turmas analisadas`}
       >
-        <InteractiveBarChart data={turmasPorCurso} />
+        <CourseRankingChart data={turmasPorCurso} />
       </ChartCard>
 
       <ChartCard
-        title="Salarios por mes"
+        title="Salários por mês"
+        reportKind="bar"
+        loading={screenLoading}
+        error={reportError}
         subtitle="Fechamentos calculados no Connect"
         empty={salariosPorMes.length === 0}
         summary={`${salarios.length} calculos salariais analisados`}
       >
-        <InteractiveBarChart data={salariosPorMes} formatValue={(value) => `R$ ${value.toLocaleString('pt-BR')}`} />
+        <InteractiveBarChart data={salariosPorMes} variant="columns" formatValue={(value) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} />
       </ChartCard>
 
       <SurfaceCard title="Turmas cadastradas" subtitle="Últimas turmas carregadas do Supabase">

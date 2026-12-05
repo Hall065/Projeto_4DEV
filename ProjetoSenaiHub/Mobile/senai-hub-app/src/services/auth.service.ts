@@ -1,9 +1,14 @@
-import { supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { clearSupabaseAuthStorage } from '@/lib/supabase-auth-storage';
 import { supabaseAuthStorageKey } from '@/lib/supabase-config';
 import { fetchUserProfile, fetchUserApplications } from '@/services/hub.service';
 import type { AuthSession } from '@/types/auth.types';
 import { mapAuthErrorMessage } from '@/lib/auth-errors';
+import {
+  clearPasswordRecoveryState,
+  getPasswordRecoveryRedirectUrl,
+  isPasswordRecoveryReady,
+} from '@/lib/auth-recovery';
 
 function isInvalidRefreshTokenError(error: unknown) {
   if (!error || typeof error !== 'object') return false;
@@ -23,6 +28,7 @@ async function clearLocalAuthSession() {
 
 // Inicializa a sessão e descarta tokens locais revogados ou antigos.
 export async function initializeAuth() {
+  if (!isSupabaseConfigured) return null;
   try {
     const { data: { session }, error } = await supabase.auth.getSession();
 
@@ -48,6 +54,9 @@ export async function initializeAuth() {
 // Login
 export async function login(email: string, password: string): Promise<{ session: AuthSession | null; error: string | null }> {
   try {
+    if (!isSupabaseConfigured) {
+      return { session: null, error: 'Supabase nao configurado. Verifique as variaveis publicas do ambiente.' };
+    }
     const normalizedEmail = email.trim().toLowerCase();
     
     // 1. Autenticar via Supabase Auth
@@ -68,40 +77,6 @@ export async function login(email: string, password: string): Promise<{ session:
     const perfil = await fetchUserProfile(normalizedEmail);
 
     if (!perfil) {
-      // Fallback para desenvolvimento (ajuda na entrega se o banco estiver instável)
-      if (__DEV__) {
-        console.warn('[AuthService] Perfil não encontrado, criando fallback em tempo real.');
-        const tempPerfil = {
-          id: authData.user.id,
-          nome: normalizedEmail.split('@')[0],
-          email_institucional: normalizedEmail,
-          tipo: 'admin' as any,
-          status: 'ativo' as any,
-        };
-        return {
-          session: {
-            userId: authData.user.id,
-            email: normalizedEmail,
-            perfil: tempPerfil as any,
-            aplicacoes: [
-              {
-                id: '00000000-0000-4000-8000-000000000001',
-                usuario_id: authData.user.id,
-                aplicacao_id: '00000000-0000-4000-8000-000000000101',
-                aplicacao_codigo: 'senai_connect',
-              },
-              {
-                id: '00000000-0000-4000-8000-000000000002',
-                usuario_id: authData.user.id,
-                aplicacao_id: '00000000-0000-4000-8000-000000000102',
-                aplicacao_codigo: 'senai_grid',
-              }
-            ],
-          },
-          error: null,
-        };
-      }
-
       await supabase.auth.signOut();
       return { 
         session: null, 
@@ -139,16 +114,34 @@ export async function login(email: string, password: string): Promise<{ session:
 }
 
 export async function resetPasswordForEmail(email: string): Promise<{ error: string | null }> {
+  if (!isSupabaseConfigured) {
+    return { error: 'Supabase nao configurado. Verifique as variaveis publicas do ambiente.' };
+  }
   const normalizedEmail = email.trim().toLowerCase();
-  const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail);
+  const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+    redirectTo: getPasswordRecoveryRedirectUrl(),
+  });
 
   return {
-    error: error ? mapAuthErrorMessage(error.message) : null,
+    error: error ? 'Nao foi possivel enviar o link agora. Tente novamente em alguns minutos.' : null,
   };
 }
 
 export async function updatePassword(password: string): Promise<{ error: string | null }> {
+  if (!isPasswordRecoveryReady()) {
+    return { error: 'Abra esta tela pelo link de recuperacao enviado por e-mail.' };
+  }
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    clearPasswordRecoveryState();
+    return { error: 'A sessao de recuperacao expirou. Solicite um novo link.' };
+  }
+
   const { error } = await supabase.auth.updateUser({ password });
+  if (!error) {
+    await supabase.auth.signOut({ scope: 'local' });
+    clearPasswordRecoveryState();
+  }
 
   return {
     error: error ? mapAuthErrorMessage(error.message) : null,
@@ -162,6 +155,7 @@ export async function logout() {
 }
 
 export async function getCurrentSession(): Promise<AuthSession | null> {
+  if (!isSupabaseConfigured) return null;
   const { data } = await supabase.auth.getSession();
   if (!data.session?.user) return null;
 

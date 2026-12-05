@@ -1,5 +1,10 @@
 import { supabase } from '@/lib/supabase';
-import { createAuthUserProfile, updateAuthUserPassword } from '@/services/user-profile.service';
+import {
+  createAuthUserProfile,
+  deleteAuthUserProfile,
+  updateAuthUserPassword,
+  updateAuthUserProfile,
+} from '@/services/user-profile.service';
 import { uploadService } from '@/services/upload.service';
 import type {
   Chamado,
@@ -477,62 +482,32 @@ async function createHubUsuario(values: FormValues) {
 
 async function updateHubUsuario(id: string, values: FormValues) {
   await updateAuthUserPassword(id, values.senha);
-
-  const base = {
+  await updateAuthUserProfile(id, {
     nome: nullIfEmpty(values.nome),
-    email_institucional: nullIfEmpty(values.email_institucional ?? values.email),
+    emailInstitucional: nullIfEmpty(values.email_institucional ?? values.email),
     telefone: nullIfEmpty(values.telefone),
     cpf: nullIfEmpty(values.cpf),
     status: normalizeStatus(values.status, 'ativo'),
-  };
-  const payloads = [
-    { ...base, tipo_usuario: normalizeStatus(values.tipo, 'grid_funcionario') },
-    { ...base, tipo: normalizeStatus(values.tipo, 'grid_funcionario') },
-  ];
-  let lastError: unknown = null;
-  for (const targetSchema of ['hub', 'public']) {
-    for (const payload of payloads) {
-      const { data, error } = await supabase
-        .schema(targetSchema)
-        .from('usuarios')
-        .update(payload)
-        .eq('id', id)
-        .select('*')
-        .single();
-      if (!error) {
-        const imageUri = nullIfEmpty(values.foto_uri);
-        if (imageUri && !imageUri.startsWith('http')) {
-          await uploadService.uploadProfilePhoto(imageUri, id);
-        }
-        return data;
-      }
-      lastError = error;
-    }
+    tipoUsuario: normalizeStatus(values.tipo, 'grid_funcionario'),
+  });
+
+  const imageUri = nullIfEmpty(values.foto_uri);
+  if (imageUri && !imageUri.startsWith('http')) {
+    await uploadService.uploadProfilePhoto(imageUri, id);
   }
-  throw lastError;
+
+  const { data, error } = await supabase.schema('hub').from('usuarios').select('*').eq('id', id).single();
+  if (error) throw error;
+  return data;
 }
 
 async function deleteHubUsuario(id: string) {
-  let lastError: unknown = null;
-  for (const targetSchema of ['hub', 'public']) {
-    const { data, error } = await supabase.schema(targetSchema).from('usuarios').delete().eq('id', id).select('id');
-    if (!error && data && data.length > 0) return;
-    lastError =
-      error ??
-      new Error(
-        `Nao foi possivel excluir em ${targetSchema}.usuarios. O registro nao foi encontrado ou seu usuario nao tem permissao.`
-      );
-  }
-  if (isSupabasePermissionError(lastError)) {
-    throw new Error('Sem permissao para excluir em hub.usuarios. Entre com uma conta autenticada e verifique as policies RLS do banco.');
-  }
-  throw lastError;
+  await deleteAuthUserProfile(id);
 }
 
 async function attachChamadoImage(
   chamadoId: string,
   uri: string | null | undefined,
-  enviadoPor: string,
   tipo: 'abertura' | 'evidencia_conclusao'
 ) {
   const imageUri = nullIfEmpty(uri);
@@ -540,9 +515,7 @@ async function attachChamadoImage(
 
   const result = await uploadService.uploadAndSave(
     imageUri,
-    enviadoPor,
     tipo === 'evidencia_conclusao' ? 'evidencia_conclusao' : 'chamado',
-    'image',
     { tipo: 'chamado', id: chamadoId }
   );
 
@@ -566,6 +539,7 @@ async function attachChamadoImage(
     if (!error) return;
     lastError = error;
   }
+  await uploadService.removeSavedUpload(result);
   throw new Error(getSupabaseErrorMessage(lastError, 'anexos_chamado'));
 }
 
@@ -581,7 +555,7 @@ export const gridService = {
     return rows.map(mapChamado);
   },
 
-  async createChamado(values: FormValues, userId?: string | null) {
+  async createChamado(values: FormValues) {
     const actorId = await getAuthenticatedUserId('abrir chamado');
     const responsavelId = uuidOrNull(values.responsavel_id, 'responsavel');
     const initialStatus = nullIfEmpty(values.status)
@@ -612,12 +586,12 @@ export const gridService = {
         solicitante_id: uuidOrNull(actorId ?? values.solicitante_id, 'solicitante'),
       },
     ]);
-    await attachChamadoImage((chamado as Row).id, values.anexo_uri, actorId, 'abertura');
+    await attachChamadoImage((chamado as Row).id, values.anexo_uri, 'abertura');
     return chamado;
   },
 
   async updateChamado(id: string, values: FormValues) {
-    const actorId = await getAuthenticatedUserId('atualizar chamado');
+    await getAuthenticatedUserId('atualizar chamado');
     if (normalizeStatus(values.status, 'aberto') === 'concluido' && !nullIfEmpty(values.evidencia_uri)) {
       const anexos = await selectRows('anexos_chamado').catch(() => []);
       const hasEvidence = anexos.some((anexo) => anexo.chamado_id === id && anexo.tipo === 'evidencia_conclusao');
@@ -645,8 +619,8 @@ export const gridService = {
         status: normalizeStatus(values.status, 'aberto'),
       },
     ]);
-    await attachChamadoImage(id, values.anexo_uri, actorId, 'abertura');
-    await attachChamadoImage(id, values.evidencia_uri, actorId, 'evidencia_conclusao');
+    await attachChamadoImage(id, values.anexo_uri, 'abertura');
+    await attachChamadoImage(id, values.evidencia_uri, 'evidencia_conclusao');
     return chamado;
   },
 
@@ -714,16 +688,13 @@ export const gridService = {
     let chamadoId = uuidOrNull(values.chamado_id, 'chamado');
     const responsavelId = uuidOrNull(values.responsavel_id, 'responsavel');
     if (!chamadoId) {
-      const chamado = await gridService.createChamado(
-        {
+      const chamado = await gridService.createChamado({
           titulo: values.titulo,
           descricao: values.descricao ?? values.observacao,
           prioridade: values.prioridade,
           status: 'aberto',
           categoria_id: values.categoria_id,
-        },
-        actorId
-      ) as Row;
+        }) as Row;
       chamadoId = chamado.id;
     }
 

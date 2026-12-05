@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { Text, View } from 'react-native';
 import { SafeAuthorizationRow } from '@/components/safe/SafeAuthorizationRow';
 import { MetricGrid } from '@/components/common/MetricGrid';
-import { FeedbackMessage, MetricTile, SurfaceCard } from '@/components/common/VisualPrimitives';
+import { AppButton, FeedbackMessage, MetricTile, SurfaceCard } from '@/components/common/VisualPrimitives';
 import { ModuleScreen } from '@/components/screens/ModuleScreen';
 import { colors } from '@/constants/colors';
 import { ROUTES } from '@/constants/routes';
@@ -18,8 +18,8 @@ export default function SafeDashboardScreen() {
   const router = useRouter();
   const role = useAuthStore((state) => state.session?.perfil?.tipo);
   const dashboard = useSafeStore((state) => state.dashboard);
-  const loading = useSafeStore((state) => state.loading);
-  const error = useSafeStore((state) => state.error);
+  const loading = useSafeStore((state) => state.dashboardLoading);
+  const error = useSafeStore((state) => state.dashboardError);
   const loadDashboard = useSafeStore((state) => state.loadDashboard);
 
   useFocusEffect(useCallback(() => { void loadDashboard(); }, [loadDashboard]));
@@ -32,6 +32,7 @@ export default function SafeDashboardScreen() {
 
   return (
     <ModuleScreen
+      heroVariant="dashboard"
       analysis={{ datasets: { autorizacoes: dashboard?.recentes ?? [] }, limitations: ['Somente as oito autorizações recentes do painel. Indicadores da fila completa não estão incluídos.'], error }}
       title="SENAI Safe"
       kicker="Seguranca escolar"
@@ -39,8 +40,15 @@ export default function SafeDashboardScreen() {
       actionLabel="Abrir fila"
       onActionPress={() => router.push(nextRoute as never)}
       isLoading={loading && !dashboard}
+      showSyncMessage={!error && Boolean(dashboard)}
     >
-      {error ? <FeedbackMessage variant="danger" message={error} /> : null}
+      {error ? (
+        <>
+          <FeedbackMessage variant="danger" message={error} />
+          <AppButton label="Tentar novamente" variant="secondary" loading={loading} onPress={() => void loadDashboard()} />
+        </>
+      ) : null}
+      {dashboard && !error ? <>
       <MetricGrid>
         <MetricTile label="Aguardando professor" value={dashboard?.aguardandoProfessor ?? 0} accent={colors.orange} icon={<Timer size={17} color={colors.orange} />} />
         <MetricTile label="Na portaria" value={dashboard?.liberadoPortaria ?? 0} accent={colors.blue} icon={<DoorOpen size={17} color={colors.blue} />} />
@@ -58,6 +66,7 @@ export default function SafeDashboardScreen() {
           </View>
         )}
       </SurfaceCard>
+      </> : null}
     </ModuleScreen>
   );
 }

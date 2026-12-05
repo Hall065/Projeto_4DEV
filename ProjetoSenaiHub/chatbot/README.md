@@ -1,6 +1,6 @@
-# SENAI Hub Chatbot
+# Nexus — Copiloto SENAI HUB
 
-Backend Python do chatbot do SENAI Hub. Ele recebe mensagens do app mobile, valida o token do Supabase, consulta dados permitidos no banco, salva o historico da conversa e chama a Groq.
+Backend Python do copiloto contextual do SENAI HUB. Ele valida o JWT do Supabase, relê somente dados permitidos pela sessão, oferece sugestões determinísticas, salva o histórico e usa a Groq apenas para síntese e recomendações.
 
 ## Configuracao
 
@@ -17,10 +17,18 @@ pip install -r requirements.txt
 GROQ_API_KEY=
 SUPABASE_URL=
 SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
 ```
 
-Observacao: se a chave da Groq estiver no `.env` do app mobile como `EXPO_API_GROQ`, este backend tambem tenta ler esse arquivo como fallback em desenvolvimento. Em producao, use `GROQ_API_KEY` no ambiente do backend.
+Segredos ficam exclusivamente no `.env` deste backend. O processo não lê o `.env` mobile e não usa `service_role`.
+
+Os limites locais podem ser ajustados com `CHATBOT_RATE_LIMIT_REQUESTS`, `CHATBOT_RATE_LIMIT_WINDOW_SECONDS` e `CHATBOT_MAX_CONCURRENT_PER_USER`. Em produção com múltiplos workers, preserve o mesmo contrato em um gateway ou armazenamento compartilhado.
+
+## Contratos principais
+
+- `POST /suggestions`: até quatro sugestões determinísticas conforme rota, papel e fontes carregadas; não chama o modelo.
+- `POST /chat`: resposta textual com metadados estruturados para título, resumo, métricas, evidências, limitações, plano e continuidades validadas.
+- Toda rota funcional exige Bearer token válido; alunos permanecem sem acesso ao assistente.
+- Logs registram somente referência opaca do ator, papel, rota, fontes, latência, status e categoria de erro. Perguntas e respostas não são registradas.
 
 ## Execucao
 

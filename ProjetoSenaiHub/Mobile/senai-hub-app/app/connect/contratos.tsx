@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BriefcaseBusiness, FileCheck2, FileText } from 'lucide-react-native';
 import { CrudModal, type CrudField, type CrudOption } from '@/components/common/CrudModal';
 import { AnimatedPressable, FeedbackMessage, ListRow, MetricTile, SearchField, SurfaceCard } from '@/components/common/VisualPrimitives';
-import { ModuleScreen } from '@/components/screens/ModuleScreen';
+import { ModuleListScreen } from '@/components/screens/ModuleListScreen';
 import { colors, connectTheme } from '@/constants/colors';
 import { CONTRATO_STATUS_OPTIONS } from '@/constants/form-options';
 import { useCrudResource } from '@/hooks/useCrudResource';
@@ -103,8 +103,8 @@ export default function ContratosScreen() {
 
   return (
     <>
-      <ModuleScreen
-      analysis={{ datasets: { contratos: filtered }, filters: { search, alunoId: alunoFilter }, error }}
+      <ModuleListScreen
+        analysis={{ datasets: { contratos: filtered }, filters: { search, alunoId: alunoFilter }, error }}
         kicker="SENAI Connect"
         title={isEmpresa ? 'Contratos da empresa' : 'Contratos'}
         description={
@@ -122,70 +122,35 @@ export default function ContratosScreen() {
               }
             : undefined
         }
-      >
-        {isEmpresa && !empresa && !screenLoading ? (
-          <FeedbackMessage
-            variant="warning"
-            message="Não foi possível identificar a empresa vinculada ao seu usuário. Verifique se o e-mail de login corresponde ao cadastro da empresa."
-          />
-        ) : null}
-
-        <View style={styles.metricGrid}>
-          <MetricTile label="Contratos ativos" value={items.filter((i) => i.status === 'ativo').length} accent={connectTheme.accent} icon={<FileCheck2 size={16} color={connectTheme.accent} />} style={styles.metric} />
-          <MetricTile
-            label={isEmpresa ? 'Aprendizes' : 'Empresas parceiras'}
-            value={isEmpresa ? alunoOptions.length : new Set(items.map((i) => i.empresa_id).filter(Boolean)).size}
-            accent={colors.blue}
-            icon={<BriefcaseBusiness size={16} color={colors.blue} />}
-            style={styles.metric}
-          />
-          <MetricTile label="Pendências" value={items.filter((i) => i.status === 'pendente').length} accent={colors.orange} icon={<FileText size={16} color={colors.orange} />} style={styles.metric} />
-        </View>
-
-        <SearchField placeholder={t("Buscar contrato, aluno ou empresa...")} value={search} onChangeText={setSearch} />
-
-        {alunoOptions.length > 0 ? (
-          <SurfaceCard title="Filtrar por aprendiz" subtitle="Alunos com contrato ativo na empresa">
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-              <FilterChip label="Todos" active={alunoFilter === 'all'} onPress={() => setAlunoFilter('all')} />
-              {alunoOptions.map((option) => (
-                <FilterChip
-                  key={option.value}
-                  label={option.label}
-                  active={alunoFilter === option.value}
-                  onPress={() => setAlunoFilter(option.value)}
-                />
-              ))}
-            </ScrollView>
-          </SurfaceCard>
-        ) : null}
-
-        <SurfaceCard title="Contratos vigentes" subtitle={isEmpresa ? 'Somente leitura' : 'Contratos de aprendizagem'}>
-          {error || optionsError ? <FeedbackMessage variant="danger" message={error ?? optionsError ?? ''} /> : null}
-          {filtered.length === 0 ? <Text style={styles.empty}>{t("Nenhum contrato encontrado.")}</Text> : null}
-          {filtered.map((contrato) => (
-            <ListRow
-              key={contrato.id}
-              title={contrato.aluno_nome ?? contrato.aluno_id ?? 'Aluno não vinculado'}
-              subtitle={`${contrato.empresa_nome ?? 'Empresa'} • ${contrato.carga_horaria ?? 'carga não informada'}`}
-              badge={contrato.status ?? 'ativo'}
-              badgeVariant={contrato.status === 'ativo' ? 'success' : contrato.status === 'pendente' ? 'warning' : 'neutral'}
-              meta={contrato.data_termino ?? undefined}
-              initials="CT"
-              accent={colors.green}
-              onEdit={
-                canManage
-                  ? () => {
-                      setEditing(contrato);
-                      setModalOpen(true);
-                    }
-                  : undefined
-              }
-              onDelete={canManage ? () => deleteItem(contrato.id, contrato.aluno_nome ?? 'contrato') : undefined}
-            />
-          ))}
-        </SurfaceCard>
-      </ModuleScreen>
+        data={filtered}
+        keyExtractor={(contrato) => contrato.id}
+        listTitle="Contratos vigentes"
+        listSubtitle={isEmpresa ? 'Somente leitura' : 'Contratos de aprendizagem'}
+        listError={error ?? optionsError}
+        emptyTitle="Nenhum contrato encontrado."
+        header={(
+          <>
+            {isEmpresa && !empresa && !screenLoading ? <FeedbackMessage variant="warning" message="Não foi possível identificar a empresa vinculada ao seu usuário. Verifique se o e-mail de login corresponde ao cadastro da empresa." /> : null}
+            <View style={styles.metricGrid}>
+              <MetricTile label="Contratos ativos" value={items.filter((i) => i.status === 'ativo').length} accent={connectTheme.accent} icon={<FileCheck2 size={16} color={connectTheme.accent} />} style={styles.metric} />
+              <MetricTile label={isEmpresa ? 'Aprendizes' : 'Empresas parceiras'} value={isEmpresa ? alunoOptions.length : new Set(items.map((i) => i.empresa_id).filter(Boolean)).size} accent={colors.blue} icon={<BriefcaseBusiness size={16} color={colors.blue} />} style={styles.metric} />
+              <MetricTile label="Pendências" value={items.filter((i) => i.status === 'pendente').length} accent={colors.orange} icon={<FileText size={16} color={colors.orange} />} style={styles.metric} />
+            </View>
+            <SearchField placeholder={t("Buscar contrato, aluno ou empresa...")} value={search} onChangeText={setSearch} />
+            {alunoOptions.length > 0 ? (
+              <SurfaceCard title="Filtrar por aprendiz" subtitle="Alunos com contrato ativo na empresa">
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+                  <FilterChip label="Todos" active={alunoFilter === 'all'} onPress={() => setAlunoFilter('all')} />
+                  {alunoOptions.map((option) => <FilterChip key={option.value} label={option.label} active={alunoFilter === option.value} onPress={() => setAlunoFilter(option.value)} />)}
+                </ScrollView>
+              </SurfaceCard>
+            ) : null}
+          </>
+        )}
+        renderItem={({ item: contrato }) => (
+          <ListRow title={contrato.aluno_nome ?? contrato.aluno_id ?? 'Aluno não vinculado'} subtitle={`${contrato.empresa_nome ?? 'Empresa'} • ${contrato.carga_horaria ?? 'carga não informada'}`} badge={contrato.status ?? 'ativo'} badgeVariant={contrato.status === 'ativo' ? 'success' : contrato.status === 'pendente' ? 'warning' : 'neutral'} meta={contrato.data_termino ?? undefined} initials="CT" accent={colors.green} onEdit={canManage ? () => { setEditing(contrato); setModalOpen(true); } : undefined} onDelete={canManage ? () => deleteItem(contrato.id, contrato.aluno_nome ?? 'contrato') : undefined} />
+        )}
+      />
 
       {canManage ? (
         <CrudModal
@@ -236,5 +201,4 @@ const styles = StyleSheet.create({
   },
   filterChipText: { color: colors.grayText, fontSize: 12, fontWeight: '700' },
   filterChipTextActive: { color: connectTheme.accent },
-  empty: { color: colors.grayText, fontSize: 12, fontWeight: '700' },
 });

@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MapPin, Navigation, Search, Users } from 'lucide-react-native';
 import { AppButton, FeedbackMessage, ListRow, LoadingState, MetricTile, SearchField, SurfaceCard } from '@/components/common/VisualPrimitives';
 import { AdvancedFilterPanel, FilterChoice } from '@/components/common/AdvancedFilters';
-import { CampusMap3DContainer } from '@/components/maps/CampusMap3D';
+import { LazyCampusMap3DContainer } from '@/components/maps/LazyCampusMap3D';
 import { ModuleScreen } from '@/components/screens/ModuleScreen';
 import { colors, connectTheme } from '@/constants/colors';
 import { supabase } from '@/lib/supabase';
@@ -268,7 +268,7 @@ export default function LocalizacaoScreen() {
         </SurfaceCard>
 
         <SurfaceCard title="Mapa 3D do campus" subtitle="Blocos GLB A, B, C e D montados com localizacoes reais filtradas">
-          <CampusMap3DContainer
+          <LazyCampusMap3DContainer
             people={campusPeople}
             personLegend={LOCATION_LEGEND}
             highlightPersonId={selectedAlunoId ? `student-${selectedAlunoId}` : null}

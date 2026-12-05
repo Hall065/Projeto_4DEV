@@ -1,4 +1,5 @@
 import { colors } from './colors';
+import { Platform } from 'react-native';
 
 export const spacing = {
   xs: 4,
@@ -21,12 +22,12 @@ export const radius = {
 } as const;
 
 export const fontSize = {
-  caption: 10,
-  small: 11,
-  body: 13,
-  bodyLarge: 15,
-  title: 18,
-  metric: 24,
+  caption: 12,
+  small: 13,
+  body: 14,
+  bodyLarge: 16,
+  title: 20,
+  metric: 28,
 } as const;
 
 export const fontWeight = {
@@ -39,25 +40,19 @@ export const fontWeight = {
 
 export const shadow = {
   sm: {
-    shadowColor: colors.black,
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }
+      : { shadowColor: colors.black, shadowOpacity: 0.05, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 1 }),
   },
   md: {
-    shadowColor: colors.black,
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 4px 10px rgba(0,0,0,0.08)' }
+      : { shadowColor: colors.black, shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }),
   },
   lg: {
-    shadowColor: colors.black,
-    shadowOpacity: 0.16,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 8,
+    ...(Platform.OS === 'web'
+      ? { boxShadow: '0 12px 24px rgba(0,0,0,0.16)' }
+      : { shadowColor: colors.black, shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 8 }),
   },
 } as const;
 

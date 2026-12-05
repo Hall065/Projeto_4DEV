@@ -4,7 +4,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   CheckCircle2,
-  ClipboardList,
   Clock3,
   Link2,
   MapPin,
@@ -31,7 +30,7 @@ import {
   WorkflowTabs,
   type WorkflowTab,
 } from '@/components/grid/GridWorkflowUI';
-import { ModuleScreen } from '@/components/screens/ModuleScreen';
+import { ModuleListScreen } from '@/components/screens/ModuleListScreen';
 import { colors, gridTheme } from '@/constants/colors';
 import { CHAMADO_PRIORIDADE_OPTIONS, TAREFA_STATUS_OPTIONS } from '@/constants/form-options';
 import { useConfirmDialog } from '@/hooks/useConfirmDialog';
@@ -512,8 +511,8 @@ export default function TarefasScreen() {
 
   return (
     <>
-      <ModuleScreen
-      analysis={{ datasets: { tarefas: selected ? [selected] : visibleTasks }, filters: { search, bucket: activeBucket, priority, chamadoId: linkedChamadoId, selectedId: selected?.id }, error }}
+      <ModuleListScreen
+        analysis={{ datasets: { tarefas: selected ? [selected] : visibleTasks }, filters: { search, bucket: activeBucket, priority, chamadoId: linkedChamadoId, selectedId: selected?.id }, error }}
         kicker="SENAI Grid"
         title="Tarefas"
         description={
@@ -524,8 +523,15 @@ export default function TarefasScreen() {
         isLoading={loading}
         actionLabel={canManage ? '+ Nova tarefa' : undefined}
         onActionPress={canManage ? () => openCreate('regular') : undefined}
-      >
-        <View style={styles.metricGrid}>
+        data={visibleTasks}
+        keyExtractor={(task) => task.id}
+        listTitle={activeBucket === 'todas' ? 'Fila completa' : tabs.find((tab) => tab.id === activeBucket)?.label}
+        listSubtitle={`${visibleTasks.length} tarefa(s), ordenadas por prioridade`}
+        emptyTitle="Nenhuma tarefa nesta etapa"
+        emptyMessage="Ajuste os filtros ou crie uma nova tarefa a partir de um chamado."
+        header={(
+          <>
+          <View style={styles.metricGrid}>
           <MetricTile
             label="A fazer"
             value={items.filter((item) => normalizeTaskStatus(item.status) === 'a_fazer').length}
@@ -638,30 +644,11 @@ export default function TarefasScreen() {
         ) : null}
         {success ? <FeedbackMessage variant="success" message={success} /> : null}
 
-        <View style={styles.listHeader}>
-          <View>
-            <Text style={[styles.listTitle, { color: theme.text }]}>
-              {activeBucket === 'todas'
-                ? t("Fila completa")
-                : tabs.find((tab) => tab.id === activeBucket)?.label}
-            </Text>
-            <Text style={[styles.listSubtitle, { color: theme.textMuted }]}>
-              {visibleTasks.length} {' '}{t("tarefa(s), ordenadas por prioridade")}</Text>
-          </View>
-        </View>
-
-        <View style={styles.taskList}>
-          {visibleTasks.length === 0 ? (
-            <View style={[styles.emptyState, { backgroundColor: theme.surface, borderColor: theme.line }]}>
-              <ClipboardList size={28} color={theme.textSubtle} />
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>{t("Nenhuma tarefa nesta etapa")}</Text>
-              <Text style={[styles.emptyDescription, { color: theme.textMuted }]}>
-                {t("Ajuste os filtros ou crie uma nova tarefa a partir de um chamado.")}</Text>
-            </View>
-          ) : (
-            visibleTasks.map((task) => (
+          </>
+        )}
+        renderItem={({ item: task }) => (
+          <View style={styles.taskListItem}>
               <TaskCard
-                key={task.id}
                 task={task}
                 canManage={canManage}
                 onOpen={() => setSelected(task)}
@@ -669,10 +656,9 @@ export default function TarefasScreen() {
                 onDelete={canManage ? () => deleteItem(task.id, task.titulo) : undefined}
                 onMove={(status) => void moveTask(task, status)}
               />
-            ))
-          )}
-        </View>
-      </ModuleScreen>
+          </View>
+        )}
+      />
 
       <CrudModal
         visible={modalOpen}
@@ -825,7 +811,7 @@ const styles = StyleSheet.create({
   },
   createPanelText: { flex: 1, minWidth: 0 },
   createPanelTitle: { fontSize: 13, fontWeight: '900' },
-  createPanelDescription: { fontSize: 11, lineHeight: 16, marginTop: 2 },
+  createPanelDescription: { fontSize: 12, lineHeight: 16, marginTop: 2 },
   filterPanel: { marginTop: 12, marginBottom: 12 },
   priorityFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 12 },
   priorityChip: {
@@ -836,19 +822,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  priorityChipText: { fontSize: 10, fontWeight: '800' },
+  priorityChipText: { fontSize: 12, fontWeight: '800' },
   clearLinkedFilter: { alignSelf: 'flex-start', marginBottom: 8 },
-  listHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    marginTop: 4,
-    marginBottom: 10,
-    paddingHorizontal: 2,
-  },
-  listTitle: { fontSize: 16, fontWeight: '900' },
-  listSubtitle: { fontSize: 11, marginTop: 2 },
-  taskList: { gap: 10 },
+  taskListItem: { marginBottom: 10 },
   taskCard: {
     borderWidth: 1,
     borderLeftWidth: 4,
@@ -863,13 +839,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardHeading: { flex: 1, minWidth: 0 },
-  code: { fontSize: 11, fontWeight: '900' },
-  linkedCode: { fontSize: 10, fontWeight: '700', marginTop: 2 },
+  code: { fontSize: 12, fontWeight: '900' },
+  linkedCode: { fontSize: 12, fontWeight: '700', marginTop: 2 },
   cardTitle: { fontSize: 14, lineHeight: 19, fontWeight: '900', marginTop: 7 },
-  cardDescription: { fontSize: 11, lineHeight: 16, marginTop: 4 },
+  cardDescription: { fontSize: 12, lineHeight: 16, marginTop: 4 },
   cardMetaGrid: { gap: 6, marginTop: 10 },
   cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  cardMetaText: { flex: 1, minWidth: 0, fontSize: 11, fontWeight: '700' },
+  cardMetaText: { flex: 1, minWidth: 0, fontSize: 12, fontWeight: '700' },
   cardBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   cardActions: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -881,21 +857,11 @@ const styles = StyleSheet.create({
   cardAction: { flex: 1 },
   compactButton: { minHeight: 36, paddingHorizontal: 7 },
   deleteLink: { alignSelf: 'center', paddingHorizontal: 12, paddingBottom: 9 },
-  deleteLinkText: { color: colors.red, fontSize: 10, fontWeight: '800' },
-  emptyState: {
-    minHeight: 180,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  emptyTitle: { fontSize: 14, fontWeight: '900', marginTop: 10 },
-  emptyDescription: { maxWidth: 260, textAlign: 'center', fontSize: 11, lineHeight: 16, marginTop: 4 },
+  deleteLinkText: { color: colors.red, fontSize: 12, fontWeight: '800' },
   detailBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 10 },
   detailDescription: { fontSize: 13, lineHeight: 19, marginBottom: 8 },
   noteBox: { borderRadius: 8, padding: 12, marginTop: 12 },
-  noteLabel: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase' },
+  noteLabel: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase' },
   noteText: { fontSize: 12, lineHeight: 18, marginTop: 4 },
   detailActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
   detailAction: { minWidth: 145, flex: 1 },

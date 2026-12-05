@@ -1,5 +1,10 @@
 import { supabase } from '@/lib/supabase';
-import { createAuthUserProfile, deleteAuthUserProfile, updateAuthUserPassword } from '@/services/user-profile.service';
+import {
+  createAuthUserProfile,
+  deleteAuthUserProfile,
+  updateAuthUserPassword,
+  updateAuthUserProfile,
+} from '@/services/user-profile.service';
 import { updateUserPhoto } from '@/services/hub.service';
 import { uploadService } from '@/services/upload.service';
 import type {
@@ -128,11 +133,10 @@ async function selectRows(table: string, select = '*'): Promise<Row[]> {
 }
 
 async function countRows(table: string) {
-  try {
-    return (await selectRows(table, 'id')).length;
-  } catch {
-    return 0;
-  }
+  const { count, error } = await supabase.schema(schema).from(table).select('*', { count: 'exact', head: true });
+  if (error) throw error;
+  if (count === null) throw new Error('Não foi possível obter o total de ' + table + '.');
+  return count;
 }
 
 function uniqueIds(values: (string | null | undefined)[]) {
@@ -323,17 +327,18 @@ async function getAlunoUsuarioId(alunoId: string) {
 async function attachAlunoPhoto(
   alunoId: string,
   uri: string | null | undefined,
-  enviadoPor?: string | null,
   usuarioId?: string | null
 ) {
   const imageUri = nullIfEmpty(uri);
-  if (!imageUri || !enviadoPor || imageUri.startsWith('http')) return;
+  if (!imageUri || imageUri.startsWith('http')) return;
 
+  let savedUpload: Awaited<ReturnType<typeof uploadService.uploadAndSave>> | null = null;
   try {
-    const result = await uploadService.uploadAndSave(imageUri, enviadoPor, 'aluno', 'image', {
+    const result = await uploadService.uploadAndSave(imageUri, 'aluno', {
       tipo: 'aluno',
       id: alunoId,
     });
+    savedUpload = result;
 
     await updateWithFallback('alunos', alunoId, [
       { foto_arquivo_id: result.arquivoId, foto_url: result.cloudinary.secure_url },
@@ -348,6 +353,7 @@ async function attachAlunoPhoto(
       });
     }
   } catch (error) {
+    if (savedUpload) await uploadService.removeSavedUpload(savedUpload);
     console.warn('[Connect] Nao foi possivel anexar a foto do aluno:', error);
   }
 }
@@ -361,17 +367,25 @@ async function attachProfilePhoto(
   await uploadService.uploadProfilePhoto(imageUri, usuarioId);
 }
 
-async function insertWithFallback(table: string, payloads: Row[]) {
+function isMissingColumn(error: unknown, columns: readonly string[]) {
+  if (!error || typeof error !== 'object') return false;
+  const { code, message } = error as { code?: string; message?: string };
+  return (code === 'PGRST204' || code === '42703') && typeof message === 'string' &&
+    columns.some((column) => message.includes(`'${column}'`) || message.includes(`"${column}"`));
+}
+
+async function insertWithFallback(table: string, payloads: Row[], canRetry?: (error: unknown) => boolean) {
   let lastError: unknown = null;
   for (const payload of payloads) {
     const { data, error } = await supabase.schema(schema).from(table).insert(payload).select('*').single();
     if (!error) return data;
+    if (canRetry && !canRetry(error)) throw error;
     lastError = error;
   }
   throw lastError;
 }
 
-async function updateWithFallback(table: string, id: string, payloads: Row[]) {
+async function updateWithFallback(table: string, id: string, payloads: Row[], canRetry?: (error: unknown) => boolean) {
   let lastError: unknown = null;
   for (const payload of payloads) {
     const { data, error } = await supabase
@@ -382,6 +396,7 @@ async function updateWithFallback(table: string, id: string, payloads: Row[]) {
       .select('*')
       .single();
     if (!error) return data;
+    if (canRetry && !canRetry(error)) throw error;
     lastError = error;
   }
   throw lastError;
@@ -410,17 +425,13 @@ async function createHubUser(values: FormValues, tipoUsuario: string) {
 async function updateHubUser(usuarioId: string | null | undefined, values: FormValues) {
   if (!usuarioId) return;
   await updateAuthUserPassword(usuarioId, values.senha);
-
-  const base = {
+  await updateAuthUserProfile(usuarioId, {
     nome: nullIfEmpty(values.nome),
-    email_institucional: nullIfEmpty(values.email),
+    emailInstitucional: nullIfEmpty(values.email),
     telefone: nullIfEmpty(values.telefone ?? values.celular),
     cpf: nullIfEmpty(values.cpf),
     status: nullIfEmpty(values.status),
-  };
-  const payload = Object.fromEntries(Object.entries(base).filter(([, value]) => value !== null));
-
-  await supabase.schema('hub').from('usuarios').update(payload).eq('id', usuarioId);
+  });
 }
 
 async function syncAlunoTurmaLink(alunoId: string, turmaId: string | null) {
@@ -773,7 +784,7 @@ export const connectService = {
     return rows.map(mapAluno);
   },
 
-  async createAluno(values: FormValues, enviadoPor?: string | null) {
+  async createAluno(values: FormValues) {
     const empresaId = requiredUuid(values.empresa_id, 'empresa');
     const empresa = await getActiveEmpresa(empresaId);
     const cursoId = uuidOrNull(values.curso_id, 'curso');
@@ -805,7 +816,7 @@ export const connectService = {
 
       await syncAlunoTurmaLink(createdAlunoId, turmaId);
       await createOrUpdateAutomaticContract(createdAlunoId, empresa);
-      await attachAlunoPhoto(createdAlunoId, values.foto_uri, enviadoPor ?? usuarioId, usuarioId);
+      await attachAlunoPhoto(createdAlunoId, values.foto_uri, usuarioId);
 
       return {
         ...(aluno as Row),
@@ -844,7 +855,7 @@ export const connectService = {
     }
   },
 
-  async updateAluno(id: string, values: FormValues, enviadoPor?: string | null) {
+  async updateAluno(id: string, values: FormValues) {
     const { data } = await supabase.schema(schema).from('alunos').select('usuario_id').eq('id', id).single();
     const usuarioId = (data as Row | null)?.usuario_id as string | null | undefined;
     const empresaId = requiredUuid(values.empresa_id, 'empresa');
@@ -867,7 +878,7 @@ export const connectService = {
     ]);
     await syncAlunoTurmaLink(id, turmaId);
     await createOrUpdateAutomaticContract(id, empresa);
-    await attachAlunoPhoto(id, values.foto_uri, enviadoPor ?? usuarioId, usuarioId);
+    await attachAlunoPhoto(id, values.foto_uri, usuarioId);
     return {
       ...(aluno as Row),
       empresa_id: empresa.id,
@@ -1387,11 +1398,25 @@ export const connectService = {
     }[];
   }) {
     const quantidadeAulas = Math.min(5, Math.max(1, Math.trunc(input.quantidadeAulas)));
+    const turmaId = requiredUuid(input.turmaId, 'turma');
+    const registradoPor = uuidOrNull(input.registradoPor, 'usuario');
+    const registros = input.registros.map((registro) => {
+      const missedLessons = registro.status === 'presente'
+        ? 0
+        : Math.min(quantidadeAulas, Math.max(1, Math.trunc(registro.missedLessons)));
+      return {
+        aluno_id: requiredUuid(registro.alunoId, 'aluno'),
+        status: registro.status,
+        quantidade_aulas_faltadas: missedLessons,
+        missed_lessons: missedLessons,
+        registrado_por: registradoPor,
+      };
+    });
     const { data: existing, error: existingError } = await supabase
       .schema(schema)
       .from('aulas')
       .select('*')
-      .eq('turma_id', input.turmaId)
+      .eq('turma_id', turmaId)
       .eq('data_aula', input.dataAula)
       .eq('disciplina', 'Chamada')
       .maybeSingle();
@@ -1415,63 +1440,38 @@ export const connectService = {
           professor_id: aulaPayload.professor_id,
           quantidade_aulas: aulaPayload.quantidade_aulas,
         },
-      ])) as Row;
+      ], (error) => isMissingColumn(error, ['lessons_count']))) as Row;
     } else {
       aula = (await insertWithFallback('aulas', [
         {
-          turma_id: requiredUuid(input.turmaId, 'turma'),
+          turma_id: turmaId,
           disciplina: 'Chamada',
           data_aula: input.dataAula,
-          criado_por: uuidOrNull(input.registradoPor, 'usuario'),
+          criado_por: registradoPor,
           ...aulaPayload,
         },
         {
-          turma_id: requiredUuid(input.turmaId, 'turma'),
+          turma_id: turmaId,
           professor_id: aulaPayload.professor_id,
           disciplina: 'Chamada',
           data_aula: input.dataAula,
           quantidade_aulas: aulaPayload.quantidade_aulas,
         },
-      ])) as Row;
+      ], (error) => isMissingColumn(error, ['lessons_count', 'criado_por']))) as Row;
       created = true;
     }
 
-    const fullRows = input.registros.map((registro) => {
-      const missedLessons =
-        registro.status === 'presente'
-          ? 0
-          : Math.min(quantidadeAulas, Math.max(1, Math.trunc(registro.missedLessons)));
-      return {
-        aula_id: aula.id,
-        aluno_id: requiredUuid(registro.alunoId, 'aluno'),
-        status: registro.status,
-        quantidade_aulas_faltadas: missedLessons,
-        missed_lessons: missedLessons,
-        registrado_por: uuidOrNull(input.registradoPor, 'usuario'),
-      };
-    });
-
-    const legacyRows = fullRows.map(({ missed_lessons: _missedLessons, ...row }) => row);
-    let saveError: unknown = null;
-
-    for (const rows of [fullRows, legacyRows]) {
-      const { error } = await supabase
-        .schema(schema)
-        .from('frequencias')
-        .upsert(rows as never, { onConflict: 'aula_id,aluno_id' });
-      if (!error) {
-        saveError = null;
-        break;
-      }
-      saveError = error;
+    const fullRows = registros.map((registro) => ({ aula_id: aula.id, ...registro }));
+    const frequencias = supabase.schema(schema).from('frequencias');
+    const conflict = { onConflict: 'aula_id,aluno_id' };
+    let { error } = await frequencias.upsert(fullRows, conflict);
+    if (isMissingColumn(error, ['missed_lessons'])) {
+      const legacyRows = fullRows.map(({ missed_lessons: _missedLessons, ...row }) => row);
+      ({ error } = await frequencias.upsert(legacyRows, conflict));
     }
-
-    if (saveError) {
-      if (created) {
-        await supabase.schema(schema).from('aulas').delete().eq('id', aula.id);
-      }
-      throw new Error(getSupabaseErrorMessage(saveError, 'frequencias'));
-    }
+    // A gravação pode ter sido concluída antes da resposta se perder.
+    // Preservar a aula permite reler o estado e recuperar a chamada.
+    if (error) throw new Error(getSupabaseErrorMessage(error, 'frequencias'));
 
     return { id: String(aula.id), created };
   },
