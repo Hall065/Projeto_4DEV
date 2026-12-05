@@ -12,6 +12,8 @@ export interface CampusTicketMarker {
   title: string;
   blockId: CampusBlockId;
   room?: string;
+  campusRoomId?: string;
+  position?: { x: number; y: number; z: number };
   priority: ChamadoPrioridade;
   status: CampusTicketMarkerStatus;
   statusLabel: string;

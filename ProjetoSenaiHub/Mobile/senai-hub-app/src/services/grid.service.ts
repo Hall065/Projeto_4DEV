@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { campusRoomFormFields, resolveCampusRoom, getCampusRoomById } from '@/utils/campusRoomsCatalog';
 import {
   createAuthUserProfile,
   deleteAuthUserProfile,
@@ -21,6 +22,14 @@ import type { HubUsuario } from '@/types/auth.types';
 const schema = 'grid';
 type Row = Record<string, any>;
 type FormValues = Record<string, string>;
+
+function roomPayload(values: FormValues): Row {
+  if (values.campus_room_id) return campusRoomFormFields(values.campus_room_id);
+  if ('campus_room_id' in values && getCampusRoomById(values.sala_texto)) {
+    return { sala_texto: null, bloco_texto: null, sala_id: null, bloco_id: null };
+  }
+  return {};
+}
 // PostgreSQL aceita UUIDs semeados sem bits RFC de versao/variante,
 // como 30000000-0000-0000-0000-000000000001, usados no SQL do projeto.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -315,8 +324,9 @@ function mapChamado(row: Row): Chamado {
     descricao: row.descricao,
     resumo: row.resumo,
     sala_id: row.sala_id,
+    campus_room_id: resolveCampusRoom(row.campus_room_id, row.bloco_texto ?? bloco.nome, row.sala_texto ?? sala.nome)?.id,
     sala_texto: row.sala_texto,
-    sala_nome: row.sala_texto ?? sala.nome,
+    sala_nome: resolveCampusRoom(row.campus_room_id, row.bloco_texto ?? bloco.nome, row.sala_texto ?? sala.nome)?.label ?? row.sala_texto ?? sala.nome,
     bloco_id: row.bloco_id,
     bloco_texto: row.bloco_texto,
     bloco_nome: row.bloco_texto ?? bloco.nome,
@@ -375,7 +385,8 @@ function mapTarefa(row: Row): Tarefa {
     responsavel_nome: responsavel.nome ?? chamado.responsavel_nome,
     item_id: row.item_id,
     item_nome: item.titulo,
-    sala_nome: row.sala_texto ?? chamado.sala_texto ?? chamadoSala.nome,
+    campus_room_id: resolveCampusRoom(row.campus_room_id ?? chamado.campus_room_id, row.bloco_texto ?? chamado.bloco_texto ?? chamadoBloco.nome, row.sala_texto ?? chamado.sala_texto ?? chamadoSala.nome)?.id,
+    sala_nome: resolveCampusRoom(row.campus_room_id ?? chamado.campus_room_id, row.bloco_texto ?? chamado.bloco_texto ?? chamadoBloco.nome, row.sala_texto ?? chamado.sala_texto ?? chamadoSala.nome)?.label ?? row.sala_texto ?? chamado.sala_texto ?? chamadoSala.nome,
     bloco_nome: row.bloco_texto ?? chamado.bloco_texto ?? chamadoBloco.nome,
     observacao: row.observacao ?? row.observacoes,
     observacoes: row.observacoes ?? row.observacao,
@@ -574,6 +585,7 @@ export const gridService = {
         resumo: nullIfEmpty(values.resumo ?? values.descricao),
         bloco_id: uuidOrNull(values.bloco_id, 'bloco'),
         sala_id: uuidOrNull(values.sala_id, 'sala'),
+        ...roomPayload(values),
         prioridade: normalizeStatus(values.prioridade, 'media') as ChamadoPrioridade,
         status: initialStatus as ChamadoStatus,
         responsavel_id: responsavelId,
@@ -584,6 +596,7 @@ export const gridService = {
         prioridade: normalizeStatus(values.prioridade, 'media'),
         status: initialStatus,
         solicitante_id: uuidOrNull(actorId ?? values.solicitante_id, 'solicitante'),
+        ...roomPayload(values),
       },
     ]);
     await attachChamadoImage((chamado as Row).id, values.anexo_uri, 'abertura');
@@ -606,6 +619,7 @@ export const gridService = {
         resumo: nullIfEmpty(values.resumo ?? values.descricao),
         bloco_id: uuidOrNull(values.bloco_id, 'bloco'),
         sala_id: uuidOrNull(values.sala_id, 'sala'),
+        ...roomPayload(values),
         prioridade: normalizeStatus(values.prioridade, 'media') as ChamadoPrioridade,
         status: normalizeStatus(values.status, 'aberto') as ChamadoStatus,
         responsavel_id: uuidOrNull(values.responsavel_id, 'responsavel'),
@@ -617,6 +631,7 @@ export const gridService = {
         descricao: nullIfEmpty(values.descricao) ?? '',
         prioridade: normalizeStatus(values.prioridade, 'media'),
         status: normalizeStatus(values.status, 'aberto'),
+        ...roomPayload(values),
       },
     ]);
     await attachChamadoImage(id, values.anexo_uri, 'abertura');
@@ -694,6 +709,7 @@ export const gridService = {
           prioridade: values.prioridade,
           status: 'aberto',
           categoria_id: values.categoria_id,
+          campus_room_id: values.campus_room_id,
         }) as Row;
       chamadoId = chamado.id;
     }
@@ -702,6 +718,7 @@ export const gridService = {
     const tarefa = await insertWithFallback('tarefas', [
       {
         chamado_id: chamadoId,
+        ...roomPayload(values),
         titulo: nullIfEmpty(values.titulo),
         descricao: nullIfEmpty(values.descricao),
         prioridade: normalizeStatus(values.prioridade, 'media'),
@@ -715,6 +732,7 @@ export const gridService = {
       },
       {
         chamado_id: chamadoId,
+        ...roomPayload(values),
         responsavel_id: responsavelId,
         atribuido_por: uuidOrNull(actorId ?? values.atribuido_por, 'usuario'),
         status: normalizeStatus(values.status, 'a_fazer') as TarefaStatus,
@@ -722,6 +740,7 @@ export const gridService = {
       },
       {
         chamado_id: chamadoId,
+        ...roomPayload(values),
         titulo: nullIfEmpty(values.titulo),
         descricao: nullIfEmpty(values.descricao),
         prioridade: normalizeStatus(values.prioridade, 'media'),
@@ -748,6 +767,7 @@ export const gridService = {
   updateTarefa(id: string, values: FormValues) {
     const status = normalizeStatus(values.status, 'a_fazer') as TarefaStatus;
     const fullPayload: Row = {
+      ...roomPayload(values),
       status,
       coluna: status,
       status_label: taskStatusLabel(status),
@@ -767,6 +787,7 @@ export const gridService = {
           : {}),
         status,
         observacoes: nullIfEmpty(values.observacao ?? values.descricao),
+        ...roomPayload(values),
       },
       {
         ...('titulo' in values ? { titulo: nullIfEmpty(values.titulo) } : {}),
@@ -776,6 +797,7 @@ export const gridService = {
           ? { responsavel_id: uuidOrNull(values.responsavel_id, 'responsavel') }
           : {}),
         status,
+        ...roomPayload(values),
       },
     ]);
   },

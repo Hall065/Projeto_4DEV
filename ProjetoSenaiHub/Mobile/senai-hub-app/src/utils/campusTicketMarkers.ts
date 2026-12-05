@@ -1,4 +1,5 @@
 import { CAMPUS_BLOCKS, type CampusBlockId } from '@/constants/campusBlocks';
+import { resolveCampusRoom } from '@/utils/campusRoomsCatalog';
 import type {
   CampusTicketMarker,
   CampusTicketMarkerKind,
@@ -56,8 +57,9 @@ export function buildCampusTicketMarkers(
 
   for (const ticket of tickets) {
     if (ticket.status === 'cancelado') continue;
+    const room = resolveCampusRoom(ticket.campus_room_id, ticket.bloco_nome ?? ticket.bloco_texto, ticket.sala_texto ?? ticket.sala_nome);
     const blockId = normalizeCampusBlockId(
-      ticket.bloco_nome ?? ticket.bloco_texto
+      room?.blockId ?? ticket.bloco_nome ?? ticket.bloco_texto
     );
     if (!blockId) continue;
 
@@ -71,7 +73,9 @@ export function buildCampusTicketMarkers(
       code: ticket.codigo || 'Chamado',
       title: ticket.titulo,
       blockId,
-      room: ticket.sala_nome ?? ticket.sala_texto ?? undefined,
+      room: room?.label ?? ticket.sala_nome ?? ticket.sala_texto ?? undefined,
+      campusRoomId: room?.id,
+      position: room?.position,
       priority: ticket.prioridade,
       status: ticketStatus(ticket.status),
       statusLabel: statusLabel(ticket.status),
@@ -87,13 +91,15 @@ export function buildCampusTicketMarkers(
 
   for (const task of tasks) {
     if (task.status === 'cancelado') continue;
-    const blockId = normalizeCampusBlockId(task.bloco_nome);
+    const linkedTicket = ticketsById.get(task.chamado_id);
+    const room = resolveCampusRoom(task.campus_room_id ?? linkedTicket?.campus_room_id,
+      task.bloco_nome ?? linkedTicket?.bloco_nome, task.sala_nome ?? linkedTicket?.sala_texto ?? linkedTicket?.sala_nome);
+    const blockId = normalizeCampusBlockId(room?.blockId ?? task.bloco_nome ?? linkedTicket?.bloco_nome ?? linkedTicket?.bloco_texto);
     if (!blockId) continue;
 
     const id = `task-${task.id}`;
     if (seen.has(id)) continue;
     seen.add(id);
-    const linkedTicket = ticketsById.get(task.chamado_id);
     markers.push({
       id,
       sourceId: task.id,
@@ -101,7 +107,9 @@ export function buildCampusTicketMarkers(
       code: task.codigo ?? task.chamado_codigo ?? 'Tarefa',
       title: task.titulo,
       blockId,
-      room: task.sala_nome ?? undefined,
+      room: room?.label ?? task.sala_nome ?? linkedTicket?.sala_nome ?? undefined,
+      campusRoomId: room?.id,
+      position: room?.position,
       priority: task.prioridade ?? 'media',
       status: taskStatus(task.status),
       statusLabel: task.status_label ?? statusLabel(task.status),
@@ -149,17 +157,8 @@ export function countTicketsByKind(
 }
 
 export function countUnmappedGridRecords(tasks: Tarefa[], tickets: Chamado[]) {
-  const unmappedTickets = tickets.filter(
-    (ticket) =>
-      ticket.status !== 'cancelado' &&
-      !normalizeCampusBlockId(ticket.bloco_nome ?? ticket.bloco_texto)
-  ).length;
-  const unmappedTasks = tasks.filter(
-    (task) =>
-      task.status !== 'cancelado' &&
-      !normalizeCampusBlockId(task.bloco_nome)
-  ).length;
-  return unmappedTickets + unmappedTasks;
+  return tickets.filter((ticket) => ticket.status !== 'cancelado').length +
+    tasks.filter((task) => task.status !== 'cancelado').length - buildCampusTicketMarkers(tasks, tickets).length;
 }
 
 export function groupTicketsByBlock(

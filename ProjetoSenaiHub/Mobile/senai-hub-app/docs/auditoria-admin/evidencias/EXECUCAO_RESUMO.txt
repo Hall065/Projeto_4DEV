@@ -1,0 +1,26 @@
+AUDITORIA SENAI HUB MOBILE — EVIDENCIA SANITIZADA
+Data local: 2026-11-01
+Commit: daa3a5d4820c3a9470afbbe40b3f8846dd928457
+
+npm ci --ignore-scripts: PASS (1013 pacotes; alertas de peer/deprecacao)
+npx tsc --noEmit: PASS
+npm run lint: PASS
+npm run test:chatbot-access: PASS 2/2
+npm run test:safe-access: PASS 2/2
+npm run test:chatbot-context: PASS 6/6
+npm run i18n:check: FAIL (43 textos)
+npx expo-doctor: FAIL (14/18 checks)
+npm audit --omit=dev: FAIL (57; critical 2, high 22, moderate 31, low 2)
+expo export web sem env: FAIL (supabaseUrl is required)
+expo export web com placeholders efemeros: PASS (37 rotas; bundle 6.57 MB)
+
+Supabase read-only:
+- projeto ACTIVE_HEALTHY, sa-east-1, PostgreSQL 17.6
+- migrations registradas: 00001-00003; arquivos locais: 00001-00012
+- Edge Functions publicadas: 2; locais: 7
+- 5 tabelas Grid com 25 policies true para anon/authenticated
+- 6 tabelas expostas sem RLS
+- Advisor: 39 function_search_path_mutable; 11 definer executaveis por clientes
+- nenhuma mutation executada
+
+Evidencia bruta com dados pessoais, chaves, tokens e conteudo de logs nao foi salva.

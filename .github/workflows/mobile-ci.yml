@@ -1,0 +1,53 @@
+name: SENAI HUB Mobile CI
+
+on:
+  pull_request:
+    paths:
+      - 'ProjetoSenaiHub/Mobile/senai-hub-app/**'
+      - '.github/workflows/mobile-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'ProjetoSenaiHub/Mobile/senai-hub-app/**'
+      - '.github/workflows/mobile-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: ProjetoSenaiHub/Mobile/senai-hub-app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ProjetoSenaiHub/Mobile/senai-hub-app/package-lock.json
+
+      - name: Install from lockfile
+        run: npm ci --ignore-scripts
+
+      - name: Run complete local gate
+        run: npm run ci:check
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-test-evidence
+          path: ProjetoSenaiHub/Mobile/senai-hub-app/reports/
+          if-no-files-found: warn
+          retention-days: 14

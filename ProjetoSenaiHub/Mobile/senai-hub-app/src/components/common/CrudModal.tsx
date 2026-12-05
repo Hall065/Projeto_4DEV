@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Camera, Check, ChevronDown, X } from 'lucide-react-native';
 import { MotionModal } from '@/components/common/MotionModal';
+import { CampusRoomPicker } from '@/components/maps/CampusRoomPicker';
 import { AnimatedPressable, AppButton, FeedbackMessage } from '@/components/common/VisualPrimitives';
 import { colors } from '@/constants/colors';
 import { useI18n } from '@/hooks/useI18n';
@@ -43,7 +44,7 @@ export interface CrudField {
   mask?: InputMask;
   options?: CrudOption[];
   emptyOptionLabel?: string;
-  type?: 'text' | 'image';
+  type?: 'text' | 'image' | 'campus-room';
 }
 
 interface CrudModalProps {
@@ -207,7 +208,9 @@ export function CrudModal({
                     {t(field.label)}
                     {field.required ? <Text style={styles.required}> *</Text> : null}
                   </Text>
-                  {field.type === 'image' ? (
+                  {field.type === 'campus-room' ? (
+                    <CampusRoomPicker value={fieldValue} disabled={busy} onChange={(id) => setValues((current) => ({ ...current, [field.name]: id }))} />
+                  ) : field.type === 'image' ? (
                     <View style={styles.imageField}>
                       {fieldValue ? (
                         <Image source={{ uri: fieldValue }} style={styles.imagePreview} />

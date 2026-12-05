@@ -1,0 +1,59 @@
+{
+  "generatedAt": "2026-11-02T11:45:00Z",
+  "remoteSnapshot": {
+    "projectId": "nmaftnueudtwizccenrm",
+    "environment": "production-or-unknown-read-only",
+    "registeredMigrations": ["00001", "00002", "00003"],
+    "deployedFunctions": {
+      "create-user-profile": {
+        "version": 25,
+        "verifyJwt": true,
+        "remoteSha256": "fcefb3377f146090b865b781766d33e5769947503baf1ff3f5a0bf741bba6984"
+      },
+      "translate-ui": {
+        "version": 7,
+        "verifyJwt": true,
+        "remoteSha256": "cf7fad733aa3fc6846dc3f4667196280a80f096fdfa47526188a811b36f13e8e"
+      }
+    }
+  },
+  "migrations": [
+    { "file": "00001_schemas_readme.sql", "sha256": "aeaa5b58bbb8c6b9b4f55ff0a6ee4c01b2478aa8f34c88a19f4bfb552545911e", "remoteRegistry": "registered", "classification": "legacy-placeholder" },
+    { "file": "00002_seed_dados_iniciais.sql", "sha256": "bbb7260c8c8fd171724db56d92395ad3b52a4c5675b77eb6eea292637e9ead36", "remoteRegistry": "registered", "classification": "legacy" },
+    { "file": "00003_grid_crud_policies.sql", "sha256": "7c148a763dfb0cbb666eb7f3d14f16554d8a8499ca1295b0982f39511c16b739", "remoteRegistry": "registered", "classification": "legacy-insecure-superseded" },
+    { "file": "00004_mobile_missing_features.sql", "sha256": "244b1e65caa0c6093f0b2230d65b4ea9414ed331cb8f9affd5a106ab45361eff", "remoteRegistry": "unregistered-objects-observed", "classification": "legacy-drift" },
+    { "file": "00005_mobile_media_access.sql", "sha256": "4cb987799c17d4ed2301606a96e1a4e51e2bdfa58a5d8133f276eb6eb80750d3", "remoteRegistry": "unregistered-objects-observed", "classification": "legacy-drift" },
+    { "file": "00006_empresa_usuario_link.sql", "sha256": "45ca508d6b13bf0ededece67a445b64d09bd7690bd5ee65f2b7b33e339f8859d", "remoteRegistry": "unregistered-objects-observed", "classification": "legacy-drift" },
+    { "file": "00007_mobile_delete_crud_policies.sql", "sha256": "b3faea66589557b40ca7a84adc9696ec06da798f1f1f75e6f6d0fe33d3b3478d", "remoteRegistry": "unregistered-partially-superseded", "classification": "legacy-insecure" },
+    { "file": "00008_fix_grid_ticket_attachments_rls.sql", "sha256": "4762c0395fffb63e6c6c6c75339db0a8f170f8b6b163f470b4a79c3cb687bc7e", "remoteRegistry": "unregistered-objects-observed", "classification": "legacy-insecure" },
+    { "file": "00009_chatbot_history.sql", "sha256": "40ab951f13c1284978f1605413d6a5ecc727901a0a1b0cd319f669ad9ddeca3d", "remoteRegistry": "unregistered-objects-observed", "classification": "legacy-drift" },
+    { "file": "00010_empresa_endereco.sql", "sha256": "477f651459f4a5f7ebd59807a913244283e0bf90d0b4ae160a3e6b0545843930", "remoteRegistry": "unregistered-objects-observed", "classification": "legacy-drift" },
+    { "file": "00011_senai_safe.sql", "sha256": "d3063196b056b672144a90b7dc55881fc3274d2068ea44b6b1452ccc7f08cd7a", "remoteRegistry": "unregistered-objects-observed", "classification": "legacy-drift" },
+    { "file": "00012_chatbot_plan_updates.sql", "sha256": "bd66dcaded844d383fd7682aa036fab5a4667a3076b0df77810f4b62cd605a81", "remoteRegistry": "unregistered-objects-observed", "classification": "legacy-drift" },
+    { "file": "20261102090207_harden_grid_and_exposed_tables.sql", "sha256": "86e6cc259f9a792a66e701a463b73f584510365fba6ae55c33a52d001e0ef1f4", "remoteRegistry": "not-applied", "classification": "fase-b-candidate" },
+    { "file": "20261102090508_identity_administration_audit.sql", "sha256": "bfe1d4eecf5f95daecb41e6447f4c5780299d1441920cbd2658fb0990b8a2a22", "remoteRegistry": "not-applied", "classification": "fase-b-candidate" },
+    { "file": "20261102094500_harden_function_execution.sql", "sha256": "4663b60c7248ca182d05d7e4956efe9e01938956acf63ee59dc1b893b1de3fd2", "remoteRegistry": "not-applied", "classification": "fase-b-candidate" },
+    { "file": "20261102111500_harden_media_upload_ownership.sql", "sha256": "62e4cc02245996421903ba2562f578b73c47694f40b2c77fce3e6c09ddd121cc", "remoteRegistry": "not-applied", "classification": "fase-b-candidate" },
+    { "file": "20261102113000_safe_dashboard_metrics.sql", "sha256": "c2e4e4d7935df90ddf0f1af7c7c42a39311eef7f811e7a0d08fc2f73775ae444", "remoteRegistry": "not-applied", "classification": "fase-b-candidate" },
+    { "file": "20261102114500_location_consent_and_retention.sql", "sha256": "fdd66d913b29604a88b580cf23088b9f14de8540bf2ff7bceb539fa71eaffcd4", "remoteRegistry": "not-applied", "classification": "fase-b-candidate" },
+    { "file": "20261103191739_reconcile_safe_access_and_metrics.sql", "sha256": "c22b3a648d4d13b75aef0981ce1fb39107004922690d93f2998cd2e4c2fa624b", "remoteRegistry": "applied-as-20261103211048", "classification": "safe-reconciliation-active" },
+    {"file":"20261205161734_campus_rooms_mobile.sql","sha256":"be85acbf683e091d95a828d5eb1baf92889a2f9bac593a5e9f038f9c3556d76b","remoteRegistry":"applied-as-20261205162411","classification":"campus-map-active"}
+  ],
+  "functions": [
+    { "name": "create-user-profile", "classification": "required-active-update-pending", "deploy": true, "files": [
+      { "path": "supabase/functions/create-user-profile/index.ts", "sha256": "5e09f0db2d2b7aecb7b3d323556ddd692d4554ba20a5206b225c311d5e477a0f" },
+      { "path": "supabase/functions/create-user-profile/authorization.ts", "sha256": "3be7d58b37ab9974ad7d4623aa432d5a528c16b24167a7e26d5279a0a743438e" }
+    ] },
+    { "name": "translate-ui", "classification": "required-active", "deploy": true, "files": [
+      { "path": "supabase/functions/translate-ui/index.ts", "sha256": "0940ea368131b2718780bd590bc396a6ea82623dd5db6c34460d83aad63e4763" }
+    ] },
+    { "name": "calculate-salary", "classification": "future-unused", "deploy": false },
+    { "name": "cloudinary-sign-upload", "classification": "required-active-update-pending", "deploy": true, "files": [
+      { "path": "supabase/functions/cloudinary-sign-upload/index.ts", "sha256": "47ed7b9cba79418f0406a543e664f8177ce8737991dd84ffe6e255e4e5a2ef61" },
+      { "path": "supabase/functions/cloudinary-sign-upload/authorization.ts", "sha256": "cf597a8aa83c3fefd9a34a695b709daf5fe40f018af7b716bd5d0edffaf63c39" }
+    ] },
+    { "name": "auth-request-reset-code", "classification": "stub", "deploy": false },
+    { "name": "auth-verify-reset-code", "classification": "stub", "deploy": false },
+    { "name": "notify-email", "classification": "stub", "deploy": false }
+  ]
+}

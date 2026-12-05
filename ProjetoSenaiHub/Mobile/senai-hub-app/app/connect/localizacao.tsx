@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MapPin, Navigation, Search, Users } from 'lucide-react-native';
 import { AppButton, FeedbackMessage, ListRow, LoadingState, MetricTile, SearchField, SurfaceCard } from '@/components/common/VisualPrimitives';
-import { AdvancedFilterPanel, FilterChoice } from '@/components/common/AdvancedFilters';
+import { AdvancedFilterPanel, FilterChoice, FilterTextField } from '@/components/common/AdvancedFilters';
 import { LazyCampusMap3DContainer } from '@/components/maps/LazyCampusMap3D';
+import { CrudModal } from '@/components/common/CrudModal';
+import { campusMapService, lessonsToCampusPins, type CampusLesson } from '@/services/campus-map.service';
+import { normalizeDateToIso } from '@/utils/formatters';
 import { ModuleScreen } from '@/components/screens/ModuleScreen';
 import { colors, connectTheme } from '@/constants/colors';
 import { supabase } from '@/lib/supabase';
-import { isProfessorRole } from '@/lib/permissions';
+import { hasPermission, isProfessorRole } from '@/lib/permissions';
 import { connectService } from '@/services/connect.service';
 import { useAuthStore } from '@/stores/auth.store';
 import type { CampusPersonLegendItem, CampusPersonLocation } from '@/types/campusPeople';
@@ -26,6 +29,11 @@ const LOCATION_LEGEND: CampusPersonLegendItem[] = [
 const makeChannelName = (prefix: string, id: string) =>
   `${prefix}-${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
+function currentMapDate() {
+  const date = new Date();
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
 function locationMarkerColor(location: LocalizacaoAluno) {
   const perimeter = location.dentro_do_senai ?? location.dentro_perimetro;
   if (perimeter === false) return colors.red;
@@ -34,6 +42,11 @@ function locationMarkerColor(location: LocalizacaoAluno) {
 }
 
 export default function LocalizacaoScreen() {
+  const userId = useAuthStore((state) => state.session?.userId);
+  return <LocalizacaoContent key={userId} />;
+}
+
+function LocalizacaoContent() {
   const { t } = useI18n();
   const session = useAuthStore((s) => s.session);
   const [loading, setLoading] = useState(true);
@@ -47,6 +60,48 @@ export default function LocalizacaoScreen() {
   const [selectedTurmaId, setSelectedTurmaId] = useState<string | null>(null);
   const [selectedAlunoId, setSelectedAlunoId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mapDate, setMapDate] = useState(currentMapDate);
+  const [dateDraft, setDateDraft] = useState(() => currentMapDate().split('-').reverse().join('/'));
+  const [lessons, setLessons] = useState<CampusLesson[]>([]);
+  const [lessonError, setLessonError] = useState<string | null>(null);
+  const [lessonLoading, setLessonLoading] = useState(false);
+  const [lessonAttempt, setLessonAttempt] = useState(0);
+  const [editingLesson, setEditingLesson] = useState<CampusLesson | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const [mapFocusKey, setMapFocusKey] = useState(0);
+  const classIdsKey = turmas.map((turma) => turma.id).sort().join(',');
+  const lessonClassId = selectedTurmaId || appliedFilters.turmaId;
+
+  useEffect(() => {
+    let active = true;
+    setLessonLoading(true);
+    setLessonError(null);
+    setLessons([]);
+    campusMapService.listLessons(mapDate, classIdsKey ? classIdsKey.split(',') : [])
+      .then((data) => { if (active) setLessons(data); })
+      .catch((err) => { if (active) setLessonError(err.message); })
+      .finally(() => { if (active) setLessonLoading(false); });
+    return () => { active = false; };
+  }, [classIdsKey, lessonAttempt, mapDate]);
+
+  const visibleLessons = lessons.filter((lesson) =>
+    !['cancelled', 'cancelado', 'cancelada'].includes(lesson.status) &&
+    (!lessonClassId || lesson.connect_class_id === lessonClassId) &&
+    (!appliedFilters.cursoId || turmas.some((turma) => turma.id === lesson.connect_class_id && turma.curso_id === appliedFilters.cursoId)) &&
+    `${lesson.subject} ${turmas.find((turma) => turma.id === lesson.connect_class_id)?.nome ?? ''}`.toLowerCase().includes(search.toLowerCase())
+  );
+  const lessonPins = lessonsToCampusPins(visibleLessons, new Map(turmas.map((turma) => [turma.id, turma.nome])));
+  const applyMapDate = () => {
+    const date = normalizeDateToIso(dateDraft).slice(0, 10);
+    const parsed = new Date(date + 'T12:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+      setLessonError(t('Informe uma data válida.'));
+      return;
+    }
+    setMapDate(date);
+    setHighlight(null);
+    setLessonAttempt((attempt) => attempt + 1);
+  };
 
   const reload = useCallback(async () => {
     setError(null);
@@ -140,7 +195,7 @@ export default function LocalizacaoScreen() {
   const turmaOptions = Array.from(new Map(realLocations.filter((item) => item.turma_id).map((item) => [item.turma_id as string, item.turma_nome ?? item.turma_id as string])).entries()).map(([value, label]) => ({ value, label }));
   const cursoOptions = Array.from(new Map(realLocations.filter((item) => item.curso_id).map((item) => [item.curso_id as string, item.curso_nome ?? item.curso_id as string])).entries()).map(([value, label]) => ({ value, label }));
   const campusPeople = useMemo<CampusPersonLocation[]>(
-    () => filteredLocations.map((location) => ({
+    () => filteredLocations.filter((location) => filteredAlunos.some((aluno) => aluno.id === location.aluno_id)).map((location) => ({
       id: `student-${location.aluno_id}`,
       name: location.aluno_nome ?? location.aluno_id,
       role: 'aluno',
@@ -160,10 +215,11 @@ export default function LocalizacaoScreen() {
             : 'Status de aula desconhecido',
       ].filter(Boolean).join(' - '),
     })),
-    [filteredLocations]
+    [filteredLocations, filteredAlunos]
   );
 
   const handleMapPersonSelect = useCallback((personId: string | null) => {
+    setHighlight(personId);
     if (!personId?.startsWith('student-')) {
       setSelectedAlunoId(null);
       return;
@@ -267,11 +323,16 @@ export default function LocalizacaoScreen() {
           </ScrollView>
         </SurfaceCard>
 
-        <SurfaceCard title="Mapa 3D do campus" subtitle="Blocos GLB A, B, C e D montados com localizacoes reais filtradas">
+        <SurfaceCard title="Mapa 3D do campus" subtitle="Aulas por sala e localizações disponíveis">
+          <FilterTextField label={t('Data das aulas')} value={dateDraft} placeholder={t('DD/MM/AAAA')} onChangeText={setDateDraft} />
+          <AppButton label="Mostrar aulas da data" variant="secondary" onPress={applyMapDate} />
+          {lessonLoading ? <Text style={{ color: colors.grayText }}>{t('Carregando aulas do mapa...')}</Text> : null}
+          {lessonError ? <FeedbackMessage variant="warning" message={lessonError} /> : null}
           <LazyCampusMap3DContainer
-            people={campusPeople}
-            personLegend={LOCATION_LEGEND}
-            highlightPersonId={selectedAlunoId ? `student-${selectedAlunoId}` : null}
+            people={[...lessonPins, ...campusPeople]}
+            personLegend={[{ label: 'Aula', color: '#e30613' }, ...LOCATION_LEGEND]}
+            highlightPersonId={highlight ?? (selectedAlunoId ? `student-${selectedAlunoId}` : null)}
+            focusKey={mapFocusKey}
             onSelectPerson={handleMapPersonSelect}
             moduleLabel="SENAI Connect - localizacoes reais"
             minHeight={520}
@@ -282,6 +343,20 @@ export default function LocalizacaoScreen() {
               />
             )}
           />
+          {visibleLessons.map((lesson) => {
+            const pin = lessonPins.find((item) => item.id === 'lesson-' + lesson.id);
+            return <View key={lesson.id}>
+              <ListRow
+                title={lesson.subject || 'Aula'}
+                subtitle={`${turmas.find((turma) => turma.id === lesson.connect_class_id)?.nome ?? ''} · ${lesson.start_time.slice(0, 5)}–${lesson.end_time.slice(0, 5)}`}
+                meta={pin?.room ?? t('Sala não vinculada')}
+                badge={pin ? `Bloco ${pin.blockId}` : undefined}
+                onPress={pin ? () => { setHighlight(pin.id); setMapFocusKey((key) => key + 1); } : undefined}
+              />
+              {hasPermission(session?.perfil?.tipo, 'connect.classes.manage') ? <AppButton label="Vincular sala à aula" variant="secondary" onPress={() => setEditingLesson(lesson)} /> : null}
+            </View>;
+          })}
+          {!lessonLoading && !lessonError && !visibleLessons.length ? <Text style={{ color: colors.grayText }}>{t('Nenhuma aula agendada para esta data.')}</Text> : null}
           <FeedbackMessage
             variant="info"
             message="Os pontos usam latitude e longitude reais. A projecao no modelo e aproximada pelo centro e raio configurados do campus, pois os GLBs ainda nao possuem pontos de georreferenciamento calibrados."
@@ -309,6 +384,19 @@ export default function LocalizacaoScreen() {
           )}
         </SurfaceCard>
       </View>
+      <CrudModal
+        visible={Boolean(editingLesson)}
+        title="Sala da aula"
+        fields={[{ name: 'campus_room_id', label: 'Sala do campus', type: 'campus-room' }]}
+        initialValues={{ campus_room_id: editingLesson?.campus_room_id ?? '' }}
+        onClose={() => setEditingLesson(null)}
+        onSubmit={async (values) => {
+          if (!editingLesson) return;
+          await campusMapService.setLessonRoom(editingLesson, values.campus_room_id);
+          setEditingLesson(null);
+          setLessonAttempt((attempt) => attempt + 1);
+        }}
+      />
     </ModuleScreen>
   );
 }

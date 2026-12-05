@@ -52,8 +52,6 @@ import type {
 
 const chamadoOptionLoaders = {
   categorias: gridService.listCategoriaOptions,
-  blocos: gridService.listBlocoOptions,
-  salas: gridService.listSalaOptions,
   responsaveis: () => gridService.listMaintenanceUsuarioOptions().catch(() => []),
 };
 
@@ -86,8 +84,7 @@ function getFields(options: Partial<ChamadoOptions>, requesterOnly = false): Cru
       options: options.categorias ?? [],
       emptyOptionLabel: 'Sem categoria',
     },
-    { name: 'bloco_id', label: 'Bloco', options: options.blocos ?? [], emptyOptionLabel: 'Sem bloco' },
-    { name: 'sala_id', label: 'Sala', options: options.salas ?? [], emptyOptionLabel: 'Sem sala' },
+    { name: 'campus_room_id', label: 'Sala do campus', type: 'campus-room' },
     { name: 'anexo_uri', label: 'Imagem do problema', type: 'image' },
   ];
 
@@ -118,6 +115,8 @@ function formValues(chamado: Chamado): Record<string, string> {
     categoria_id: chamado.categoria_id ?? '',
     bloco_id: chamado.bloco_id ?? '',
     sala_id: chamado.sala_id ?? '',
+    sala_texto: chamado.sala_texto ?? '',
+    campus_room_id: chamado.campus_room_id ?? '',
     resumo_resolucao: chamado.resumo_resolucao ?? '',
     consideracoes: chamado.consideracoes ?? '',
     anexo_uri: chamado.imagem_url ?? '',

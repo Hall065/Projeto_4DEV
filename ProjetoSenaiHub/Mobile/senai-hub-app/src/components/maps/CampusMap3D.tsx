@@ -6,6 +6,7 @@ import {
   PanResponder,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -16,7 +17,8 @@ import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import { Maximize2, Minimize2, Minus, Plus, RotateCcw, X } from 'lucide-react-native';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CAMPUS_BLOCKS, CAMPUS_BLOCK_BY_ID, type CampusBlockId } from '@/constants/campusBlocks';
+import { CAMPUS_BLOCKS, CAMPUS_BLOCK_BY_ID, CAMPUS_CONTEXT_LAYERS, type CampusBlockId } from '@/constants/campusBlocks';
+import { applyBlockFloorVisibility, defaultFloorForBlock, resolveRoomFloorLevel, resolveFloorLevelFromPosition, tagBlockFloorLevels } from '@/utils/campusFloorLevels';
 import { colors } from '@/constants/colors';
 import {
   CAMPUS_PERSON_ROLE_COLORS,
@@ -43,7 +45,7 @@ import { useI18n } from '@/hooks/useI18n';
 const DIMMED_OPACITY = 0.2;
 const FULL_OPACITY = 1;
 const MIN_XRAY_OPACITY = 0.1;
-const DEFAULT_CAMERA_ZOOM = 0.56;
+const DEFAULT_CAMERA_ZOOM = 1.08;
 const DEFAULT_CAMERA_DIRECTION = new THREE.Vector3(0.92, 0.44, 0.78).normalize();
 const DEFAULT_CAMERA_YAW = Math.atan2(DEFAULT_CAMERA_DIRECTION.x, DEFAULT_CAMERA_DIRECTION.z);
 const DEFAULT_CAMERA_PITCH = Math.asin(DEFAULT_CAMERA_DIRECTION.y);
@@ -52,6 +54,7 @@ const DRAG_THRESHOLD_PX = 8;
 interface BlockGroup {
   id: CampusBlockId;
   group: THREE.Group;
+  floors: number[];
 }
 
 interface MeshOpacityTarget {
@@ -78,6 +81,9 @@ interface TouchState {
   startDistance: number;
   startPinchDistance: number;
   moved: boolean;
+  midpointX: number;
+  midpointY: number;
+  target: THREE.Vector3;
 }
 
 interface GltfResult {
@@ -89,9 +95,10 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-function computeCampusFitDistance(maxDim: number, fovDeg: number): number {
-  const fovRad = (fovDeg * Math.PI) / 180;
-  return ((maxDim / 2) / Math.tan(fovRad / 2)) * DEFAULT_CAMERA_ZOOM;
+function computeCampusFitDistance(radius: number, fovDeg: number, aspect: number): number {
+  const verticalHalfFov = (fovDeg * Math.PI) / 360;
+  const limitingHalfFov = Math.atan(Math.tan(verticalHalfFov) * Math.min(aspect, 1));
+  return radius / Math.sin(limitingHalfFov) * DEFAULT_CAMERA_ZOOM;
 }
 
 function applyCameraOrbit(camera: THREE.PerspectiveCamera, orbit: OrbitState) {
@@ -137,10 +144,14 @@ function prepareMaterials(object: THREE.Object3D) {
 function applyMeshOpacity(mesh: THREE.Mesh, opacity: number) {
   const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   for (const material of materials) {
+    const transparent = opacity < 0.99;
+    const depthWrite = opacity >= 0.92;
     material.opacity = opacity;
-    material.transparent = opacity < 0.99;
-    material.depthWrite = opacity >= 0.92;
-    material.needsUpdate = true;
+    if (material.transparent !== transparent || material.depthWrite !== depthWrite) {
+      material.transparent = transparent;
+      material.depthWrite = depthWrite;
+      material.needsUpdate = true;
+    }
   }
 }
 
@@ -229,6 +240,15 @@ function findMarkerId(object: THREE.Object3D | null): string | null {
   return null;
 }
 
+function isVisibleObject(object: THREE.Object3D): boolean {
+  let current: THREE.Object3D | null = object;
+  while (current) {
+    if (!current.visible) return false;
+    current = current.parent;
+  }
+  return true;
+}
+
 function extractGltfScene(result: GltfResult): THREE.Object3D | null {
   return result.scene ?? result.scenes?.[0] ?? null;
 }
@@ -266,6 +286,8 @@ function distanceBetweenTouches(event: GestureResponderEvent) {
 }
 
 interface CampusMap3DViewerProps {
+  visibleBlockIds?: CampusBlockId[] | null;
+  focusKey?: number;
   people?: CampusPersonLocation[];
   personLegend?: CampusPersonLegendItem[];
   ticketMarkers?: CampusTicketMarker[];
@@ -284,6 +306,8 @@ interface CampusMap3DViewerProps {
 }
 
 export function CampusMap3DViewer({
+  visibleBlockIds = null,
+  focusKey = 0,
   people = [],
   personLegend,
   ticketMarkers = [],
@@ -305,6 +329,10 @@ export function CampusMap3DViewer({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const blocksRef = useRef<BlockGroup[]>([]);
+  const visibleBlocksRef = useRef(visibleBlockIds);
+  const floorByBlockRef = useRef<Partial<Record<CampusBlockId, number>>>({});
+  const [floorByBlock, setFloorByBlock] = useState<Partial<Record<CampusBlockId, number>>>({});
+  const [floorsByBlock, setFloorsByBlock] = useState<Partial<Record<CampusBlockId, number[]>>>({});
   const meshTargetsRef = useRef<MeshOpacityTarget[]>([]);
   const peopleRef = useRef(people);
   const ticketMarkersRef = useRef(ticketMarkers);
@@ -332,6 +360,9 @@ export function CampusMap3DViewer({
     startDistance: 40,
     startPinchDistance: 0,
     moved: false,
+    midpointX: 0,
+    midpointY: 0,
+    target: new THREE.Vector3(),
   });
   const orbitRef = useRef<OrbitState>({
     target: new THREE.Vector3(),
@@ -362,6 +393,8 @@ export function CampusMap3DViewer({
     () => (selectedBlockId ? ticketMarkers.filter((marker) => marker.blockId === selectedBlockId) : []),
     [selectedBlockId, ticketMarkers]
   );
+  const floorBlock = selectedBlockId ?? (visibleBlockIds?.length === 1 ? visibleBlockIds[0] : null);
+  const floorChoices = floorBlock ? floorsByBlock[floorBlock] ?? [] : [];
 
   const applySelectedMarkerScale = useCallback(() => {
     const markers = markersGroupRef.current;
@@ -390,7 +423,13 @@ export function CampusMap3DViewer({
     markerRoot.name = 'campus-map-markers';
 
     const geographicPeople = peopleRef.current.filter((person) => person.geo);
-    const blockPeople = peopleRef.current.filter((person) => !person.geo && person.blockId);
+    const visibleBlocks = blocksRef.current.filter((block) => !visibleBlocksRef.current?.length || visibleBlocksRef.current.includes(block.id));
+    const markerVisible = (item: { blockId?: CampusBlockId; campusRoomId?: string; position?: { x: number; y: number; z: number } }) => {
+      if (!item.blockId || !visibleBlocks.some((block) => block.id === item.blockId)) return false;
+      const level = resolveRoomFloorLevel(item.campusRoomId) ?? resolveFloorLevelFromPosition(item.blockId, item.position);
+      return level === null || level === (floorByBlockRef.current[item.blockId] ?? 0);
+    };
+    const blockPeople = peopleRef.current.filter((person) => !person.geo && markerVisible(person));
 
     if (geographicPeople.length > 0 && !campusBoundsRef.current.isEmpty()) {
       markerRoot.add(
@@ -418,8 +457,8 @@ export function CampusMap3DViewer({
     if (ticketMarkersRef.current.length > 0) {
       markerRoot.add(
         buildBlockPinMarkers(
-          ticketMarkersRef.current,
-          blocksRef.current as PinMarkerBlock[],
+          ticketMarkersRef.current.filter(markerVisible),
+          visibleBlocks as PinMarkerBlock[],
           markerRadiusRef.current,
           ticketMarkerColor
         )
@@ -447,11 +486,10 @@ export function CampusMap3DViewer({
 
     const box = new THREE.Box3().setFromObject(block.group);
     const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const radius = Math.max(size.x, size.y, size.z) * 1.4;
+    const radius = box.getBoundingSphere(new THREE.Sphere()).radius;
 
     orbitRef.current.target.copy(center);
-    orbitRef.current.distance = clamp(radius * 1.55, orbitRef.current.minDistance, orbitRef.current.maxDistance);
+    orbitRef.current.distance = clamp(computeCampusFitDistance(radius, camera.fov, camera.aspect), orbitRef.current.minDistance, orbitRef.current.maxDistance);
     orbitRef.current.yaw = DEFAULT_CAMERA_YAW;
     orbitRef.current.pitch = DEFAULT_CAMERA_PITCH;
     applyCameraOrbit(camera, orbitRef.current);
@@ -480,6 +518,24 @@ export function CampusMap3DViewer({
     applyCameraOrbit(camera, orbitRef.current);
   }, []);
 
+  const setBlockFloor = useCallback((blockId: CampusBlockId, level: number) => {
+    const block = blocksRef.current.find((entry) => entry.id === blockId);
+    if (!block?.floors.includes(level)) return;
+    floorByBlockRef.current = { ...floorByBlockRef.current, [blockId]: level };
+    applyBlockFloorVisibility(block.group, level);
+    setFloorByBlock({ ...floorByBlockRef.current });
+    syncMapMarkers();
+  }, [syncMapMarkers]);
+
+  const focusRecord = useCallback((item: { id: string; blockId?: CampusBlockId; campusRoomId?: string; position?: { x: number; y: number; z: number } }) => {
+    if (item.blockId) {
+      const level = resolveRoomFloorLevel(item.campusRoomId) ?? resolveFloorLevelFromPosition(item.blockId, item.position);
+      if (level !== null) setBlockFloor(item.blockId, level);
+    }
+    if (item.position || 'geo' in item) focusMarker(item.id);
+    else focusBlock(item.blockId ?? null);
+  }, [focusBlock, focusMarker, setBlockFloor]);
+
   const handleResetView = useCallback(() => {
     onSelectBlock(null);
     onSelectPerson(null);
@@ -507,15 +563,14 @@ export function CampusMap3DViewer({
             onSelectPerson(person.id);
             onSelectTicket?.(null);
             onSelectBlock(person.blockId ?? null);
-            if (person.blockId) focusBlock(person.blockId);
-            else focusMarker(person.id);
+            focusRecord(person);
             return;
           }
           if (ticket) {
             onSelectPerson(null);
             onSelectTicket?.(ticket.id);
             onSelectBlock(ticket.blockId);
-            focusBlock(ticket.blockId);
+            focusRecord(ticket);
             return;
           }
         }
@@ -524,7 +579,7 @@ export function CampusMap3DViewer({
       const blockIntersects = raycasterRef.current.intersectObjects(
         blocksRef.current.map((block) => block.group),
         true
-      );
+      ).filter((hit) => isVisibleObject(hit.object));
       const blockId = blockIntersects.length > 0 ? findBlockId(blockIntersects[0].object) : null;
 
       onSelectPerson(null);
@@ -532,7 +587,7 @@ export function CampusMap3DViewer({
       onSelectBlock(blockId);
       if (blockId) focusBlock(blockId);
     },
-    [focusBlock, focusMarker, onSelectBlock, onSelectPerson, onSelectTicket]
+    [focusBlock, focusRecord, onSelectBlock, onSelectPerson, onSelectTicket]
   );
 
   const panResponder = useMemo(
@@ -549,6 +604,10 @@ export function CampusMap3DViewer({
           touch.startPitch = orbitRef.current.pitch;
           touch.startDistance = orbitRef.current.distance;
           touch.startPinchDistance = distanceBetweenTouches(event);
+          touch.target.copy(orbitRef.current.target);
+          const touches = event.nativeEvent.touches;
+          touch.midpointX = touches.length > 1 ? (touches[0].pageX + touches[1].pageX) / 2 : 0;
+          touch.midpointY = touches.length > 1 ? (touches[0].pageY + touches[1].pageY) / 2 : 0;
           touch.moved = false;
         },
         onPanResponderMove: (event, gestureState) => {
@@ -560,7 +619,17 @@ export function CampusMap3DViewer({
           }
 
           if (touches.length >= 2) {
+            touch.moved = true;
             const currentPinchDistance = distanceBetweenTouches(event);
+            const x = (touches[0].pageX + touches[1].pageX) / 2;
+            const y = (touches[0].pageY + touches[1].pageY) / 2;
+            if (touch.startPinchDistance <= 0) {
+              touch.startPinchDistance = currentPinchDistance;
+              touch.startDistance = orbitRef.current.distance;
+              touch.target.copy(orbitRef.current.target);
+              touch.midpointX = x;
+              touch.midpointY = y;
+            }
             if (touch.startPinchDistance > 0 && currentPinchDistance > 0) {
               orbitRef.current.distance = clamp(
                 touch.startDistance * (touch.startPinchDistance / currentPinchDistance),
@@ -568,6 +637,11 @@ export function CampusMap3DViewer({
                 orbitRef.current.maxDistance
               );
             }
+            const scale = touch.startDistance / Math.max(viewportRef.current.height, 1);
+            const yaw = orbitRef.current.yaw;
+            orbitRef.current.target.copy(touch.target)
+              .addScaledVector(new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), -(x - touch.midpointX) * scale)
+              .addScaledVector(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), -(y - touch.midpointY) * scale);
             return;
           }
 
@@ -601,6 +675,13 @@ export function CampusMap3DViewer({
     if (camera) {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      if (mapReadyRef.current) {
+        campusDistanceRef.current = computeCampusFitDistance(
+          campusBoundsRef.current.getBoundingSphere(new THREE.Sphere()).radius, camera.fov, camera.aspect
+        );
+        orbitRef.current.maxDistance = Math.max(orbitRef.current.maxDistance, campusDistanceRef.current * 2);
+        if (!selectedPersonRef.current && !selectedTicketRef.current) focusBlock(selectedBlockRef.current);
+      }
     }
     if (renderer) {
       const renderSize =
@@ -609,7 +690,7 @@ export function CampusMap3DViewer({
           : renderBufferRef.current;
       applyRendererViewport(renderer, renderSize.width, renderSize.height);
     }
-  }, []);
+  }, [focusBlock]);
 
   const setFatalError = useCallback(
     (message: string) => {
@@ -723,7 +804,11 @@ export function CampusMap3DViewer({
         for (const block of CAMPUS_BLOCKS) {
           try {
             const gltf = await loadCampusModelAsync(block.modelAsset);
-            if (disposedRef.current) return;
+            if (disposedRef.current) {
+              const abandoned = extractGltfScene(gltf);
+              if (abandoned) disposeSceneObject(abandoned);
+              return;
+            }
 
             const modelScene = extractGltfScene(gltf);
             if (!modelScene) throw new Error('Cena GLB vazia.');
@@ -733,8 +818,12 @@ export function CampusMap3DViewer({
             group.userData.blockId = block.id;
             group.add(modelScene);
             prepareMaterials(group);
+            const floors = tagBlockFloorLevels(group, block.id);
+            const level = defaultFloorForBlock(floors);
+            if (floors.length) applyBlockFloorVisibility(group, level);
+            floorByBlockRef.current[block.id] = level;
             campusRoot.add(group);
-            blocksRef.current.push({ id: block.id, group });
+            blocksRef.current.push({ id: block.id, group, floors });
             loaded.push(block.id);
           } catch (error) {
             console.error(`[CampusMap3D] Falha ao carregar ${block.name}:`, error);
@@ -749,6 +838,22 @@ export function CampusMap3DViewer({
           setFatalError('Nao foi possivel carregar os modelos 3D do campus.');
           return;
         }
+
+        for (const layer of CAMPUS_CONTEXT_LAYERS) {
+          try {
+            const result = await loadCampusModelAsync(layer.modelAsset);
+            const context = extractGltfScene(result);
+            if (disposedRef.current) {
+              if (context) disposeSceneObject(context);
+              return;
+            }
+            if (context) campusRoot.add(context);
+          } catch {
+            errors.push(layer.name);
+          }
+        }
+        setFloorsByBlock(Object.fromEntries(blocksRef.current.map((block) => [block.id, block.floors])));
+        setFloorByBlock({ ...floorByBlockRef.current });
 
         const box = new THREE.Box3().setFromObject(campusRoot);
         if (box.isEmpty()) {
@@ -765,10 +870,10 @@ export function CampusMap3DViewer({
         campusCenterRef.current.copy(center);
         campusBoundsRef.current.copy(box);
         campusRadiusRef.current = Math.max(radius, 20);
-        campusDistanceRef.current = Math.max(computeCampusFitDistance(maxDim, camera.fov), 20);
+        campusDistanceRef.current = Math.max(computeCampusFitDistance(box.getBoundingSphere(new THREE.Sphere()).radius, camera.fov, camera.aspect), 20);
         markerRadiusRef.current = Math.max(radius * 0.022, 7);
         orbitRef.current.minDistance = Math.max(radius * 0.08, 3);
-        orbitRef.current.maxDistance = Math.max(radius * 4, 80);
+        orbitRef.current.maxDistance = Math.max(radius * 4, campusDistanceRef.current * 2, 80);
         applyDefaultCampusView(orbitRef.current, center, campusDistanceRef.current);
         applyCameraOrbit(camera, orbitRef.current);
 
@@ -799,19 +904,29 @@ export function CampusMap3DViewer({
   useEffect(() => {
     selectedBlockRef.current = selectedBlockId;
     focusBlock(selectedBlockId);
-  }, [focusBlock, selectedBlockId]);
+  }, [focusBlock, selectedBlockId, loadedBlocks]);
+
+  useEffect(() => {
+    visibleBlocksRef.current = visibleBlockIds;
+    for (const block of blocksRef.current) {
+      block.group.visible = !visibleBlockIds?.length || visibleBlockIds.includes(block.id);
+    }
+    syncMapMarkers();
+  }, [loadedBlocks, syncMapMarkers, visibleBlockIds]);
 
   useEffect(() => {
     selectedPersonRef.current = selectedPersonId;
     applySelectedMarkerScale();
     const person = peopleRef.current.find((entry) => entry.id === selectedPersonId);
-    if (person?.geo && selectedPersonId) focusMarker(selectedPersonId);
-  }, [applySelectedMarkerScale, focusMarker, selectedPersonId]);
+    if (person) focusRecord(person);
+  }, [applySelectedMarkerScale, focusRecord, focusKey, selectedPersonId, loadedBlocks, visibleBlockIds]);
 
   useEffect(() => {
     selectedTicketRef.current = selectedTicketId;
     applySelectedMarkerScale();
-  }, [applySelectedMarkerScale, selectedTicketId]);
+    const marker = ticketMarkersRef.current.find((entry) => entry.id === selectedTicketId);
+    if (marker) focusRecord(marker);
+  }, [applySelectedMarkerScale, focusRecord, focusKey, selectedTicketId, loadedBlocks, visibleBlockIds]);
 
   useEffect(
     () => () => {
@@ -840,9 +955,17 @@ export function CampusMap3DViewer({
     <View
       style={[styles.viewer, { height: viewerHeight, minHeight }, style]}
       onLayout={handleLayout}
-      {...panResponder.panHandlers}
     >
-      <GLView style={StyleSheet.absoluteFill} onContextCreate={handleContextCreate} />
+      <View style={StyleSheet.absoluteFill} {...panResponder.panHandlers}
+        {...(Platform.OS === 'web' ? {
+          onWheel: (event: { nativeEvent: { deltaY: number }; preventDefault: () => void }) => {
+            event.preventDefault();
+            zoomBy(Math.sign(event.nativeEvent.deltaY) * campusRadiusRef.current * 0.04);
+          },
+        } : {})}
+      >
+        <GLView style={StyleSheet.absoluteFill} onContextCreate={handleContextCreate} />
+      </View>
 
       {loading ? (
         <View style={styles.loadingOverlay}>
@@ -866,19 +989,40 @@ export function CampusMap3DViewer({
       {!loading && loadedBlocks.length > 0 ? (
         <>
           <View style={styles.toolbar}>
-            <Pressable accessibilityRole="button" onPress={() => zoomBy(-campusRadiusRef.current * 0.08)} style={styles.iconButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Aproximar mapa')} onPress={() => zoomBy(-campusRadiusRef.current * 0.08)} style={styles.iconButton}>
               <Plus size={16} color={colors.navy} />
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => zoomBy(campusRadiusRef.current * 0.08)} style={styles.iconButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Afastar mapa')} onPress={() => zoomBy(campusRadiusRef.current * 0.08)} style={styles.iconButton}>
               <Minus size={16} color={colors.navy} />
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={handleResetView} style={styles.iconButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Redefinir mapa')} onPress={handleResetView} style={styles.iconButton}>
               <RotateCcw size={16} color={colors.navy} />
             </Pressable>
           </View>
 
+          {floorBlock && floorChoices.length > 1 ? (
+            <View style={styles.floorPicker}>
+              <Text style={styles.legendText}>{t('Andar')}{' · '}{CAMPUS_BLOCK_BY_ID[floorBlock].name}</Text>
+              <ScrollView horizontal contentContainerStyle={{ gap: 6 }}>
+                {floorChoices.map((level) => (
+                  <Pressable
+                    key={level}
+                    accessibilityRole="button"
+                    accessibilityLabel={level === 0 ? t('Térreo') : t('Andar') + ' ' + level}
+                    accessibilityState={{ selected: floorByBlock[floorBlock] === level }}
+                    aria-pressed={Platform.OS === 'web' ? floorByBlock[floorBlock] === level : undefined}
+                    onPress={() => setBlockFloor(floorBlock, level)}
+                    style={[styles.iconButton, floorByBlock[floorBlock] === level && { backgroundColor: '#DBEAFE' }]}
+                  >
+                    <Text>{level === 0 ? t('Térreo') : level}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
           {showPanel ? (
-            <View style={[styles.legend, compact && styles.legendCompact]}>
+            <View style={[styles.legend, floorBlock && floorChoices.length > 1 ? { top: 100 } : undefined, compact && styles.legendCompact]}>
               {ticketMarkers.length > 0
                 ? Object.entries(CAMPUS_TICKET_STATUS_LABELS).map(([status, label]) => (
                     <View key={status} style={styles.legendItem}>
@@ -962,6 +1106,8 @@ export function CampusMap3DViewer({
 }
 
 export interface CampusMap3DContainerProps {
+  visibleBlockIds?: CampusBlockId[] | null;
+  focusKey?: number;
   people?: CampusPersonLocation[];
   personLegend?: CampusPersonLegendItem[];
   ticketMarkers?: CampusTicketMarker[];
@@ -976,6 +1122,8 @@ export interface CampusMap3DContainerProps {
 }
 
 export function CampusMap3DContainer({
+  visibleBlockIds,
+  focusKey = 0,
   people = [],
   personLegend,
   ticketMarkers = [],
@@ -994,6 +1142,8 @@ export function CampusMap3DContainer({
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [fatalError, setFatalError] = useState<string | null>(null);
+  const [blockFilter, setBlockFilter] = useState<CampusBlockId | null>(null);
+  const allowedBlocks = useMemo(() => visibleBlockIds ?? (blockFilter ? [blockFilter] : null), [blockFilter, visibleBlockIds]);
 
   useEffect(() => {
     if (!highlightPersonId || !people.length) return;
@@ -1001,6 +1151,7 @@ export function CampusMap3DContainer({
     if (!person) return;
     setSelectedPersonId(person.id);
     setSelectedBlockId(person.blockId ?? null);
+    setBlockFilter((current) => current && person.blockId && current !== person.blockId ? person.blockId : current);
   }, [highlightPersonId, people]);
 
   useEffect(() => {
@@ -1010,6 +1161,7 @@ export function CampusMap3DContainer({
     setSelectedTicketId(marker.id);
     setSelectedPersonId(null);
     setSelectedBlockId(marker.blockId);
+    setBlockFilter((current) => current && current !== marker.blockId ? marker.blockId : current);
   }, [highlightTicketId, ticketMarkers]);
 
   const handleSelectPerson = useCallback(
@@ -1032,6 +1184,8 @@ export function CampusMap3DContainer({
 
   const renderViewer = (expanded: boolean) => (
     <CampusMap3DViewer
+      visibleBlockIds={allowedBlocks}
+      focusKey={focusKey}
       people={people}
       personLegend={personLegend}
       ticketMarkers={ticketMarkers}
@@ -1044,7 +1198,7 @@ export function CampusMap3DContainer({
       onFatalError={setFatalError}
       viewerHeight={expanded ? '100%' : minHeight}
       minHeight={expanded ? 1 : minHeight}
-      compact={compact || expanded}
+      compact={compact && !expanded}
       style={expanded ? styles.fullscreenViewer : undefined}
     />
   );
@@ -1062,11 +1216,34 @@ export function CampusMap3DContainer({
 
   return (
     <>
+      {visibleBlockIds === undefined ? <ScrollView horizontal contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
+        {[null, ...CAMPUS_BLOCKS.map((block) => block.id)].map((id) => (
+          <Pressable
+            key={id ?? 'all'}
+            accessibilityRole="button"
+            accessibilityLabel={id ? CAMPUS_BLOCK_BY_ID[id].name : t('Todos os blocos')}
+            accessibilityState={{ selected: blockFilter === id }}
+            aria-pressed={Platform.OS === 'web' ? blockFilter === id : undefined}
+            onPress={() => {
+              setBlockFilter(id);
+              setSelectedBlockId(id);
+              setSelectedPersonId(null);
+              setSelectedTicketId(null);
+              onSelectPerson?.(null);
+              onSelectTicket?.(null);
+            }}
+            style={[styles.blockChoice, blockFilter === id && { backgroundColor: '#DBEAFE' }]}
+          >
+            <Text>{id ? CAMPUS_BLOCK_BY_ID[id].name : t('Todos os blocos')}</Text>
+          </Pressable>
+        ))}
+      </ScrollView> : null}
       <View style={{ minHeight }}>
         {!fullscreen ? renderViewer(false) : null}
         {!fullscreen ? (
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={t('Ampliar mapa')}
             onPress={() => setFullscreen(true)}
             style={styles.maximizeButton}
           >
@@ -1082,7 +1259,7 @@ export function CampusMap3DContainer({
               <Text style={styles.modalTitle}>{t("Mapa 3D do campus SENAI")}</Text>
               <Text style={styles.modalSubtitle}>{moduleLabel}</Text>
             </View>
-            <Pressable accessibilityRole="button" onPress={() => setFullscreen(false)} style={styles.closeButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Fechar mapa')} onPress={() => setFullscreen(false)} style={styles.closeButton}>
               <Minimize2 size={17} color={colors.navy} />
               <X size={17} color={colors.navy} />
             </Pressable>
@@ -1095,6 +1272,8 @@ export function CampusMap3DContainer({
 }
 
 const styles = StyleSheet.create({
+  floorPicker: { position: 'absolute', top: 10, left: 10, maxWidth: '70%', backgroundColor: 'white', borderRadius: 10, padding: 8, gap: 6 },
+  blockChoice: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: 'white', paddingHorizontal: 12, justifyContent: 'center' },
   viewer: {
     position: 'relative',
     width: '100%',

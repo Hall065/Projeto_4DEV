@@ -175,7 +175,7 @@ export function AppButton({
       {...props}
       accessibilityLabel={props.accessibilityLabel ?? t(label)}
       accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(disabled || loading), busy: Boolean(loading) }}
+      accessibilityState={{ ...props.accessibilityState, disabled: Boolean(disabled || loading), busy: Boolean(loading) }}
       disabled={disabled || loading}
       wrapperStyle={wrapperStyle}
       style={[

@@ -104,6 +104,7 @@ function getFields(
 
   return [
     { name: 'titulo', label: 'Titulo da tarefa', required: true },
+    { name: 'campus_room_id', label: 'Sala do campus', type: 'campus-room' },
     { name: 'descricao', label: 'Descricao', multiline: true },
     {
       name: 'chamado_id',
@@ -132,6 +133,8 @@ function getFields(
 function formValues(tarefa: Tarefa): Record<string, string> {
   return {
     titulo: tarefa.titulo ?? '',
+    campus_room_id: tarefa.campus_room_id ?? '',
+    sala_texto: tarefa.campus_room_id ?? '',
     descricao: tarefa.descricao ?? '',
     chamado_id: tarefa.chamado_id ?? '',
     responsavel_id: tarefa.responsavel_id ?? '',

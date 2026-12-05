@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -11,7 +11,6 @@ import {
 } from 'lucide-react-native';
 import {
   AppButton,
-  CampusMap,
   FeedbackMessage,
   ListRow,
   MetricTile,
@@ -27,6 +26,7 @@ import { ROUTES } from '@/constants/routes';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import { supabase } from '@/lib/supabase';
 import { gridService } from '@/services/grid.service';
+import { useAuthStore } from '@/stores/auth.store';
 import type {
   CampusTicketMarker,
   CampusTicketMarkerStatus,
@@ -52,6 +52,11 @@ const makeChannelName = () =>
   `grid-campus-map-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 export default function MapaTarefasScreen() {
+  const userId = useAuthStore((state) => state.session?.userId);
+  return <MapaTarefasContent key={userId} />;
+}
+
+function MapaTarefasContent() {
   const { t } = useI18n();
   const router = useRouter();
   const theme = useThemeColors();
@@ -64,29 +69,35 @@ export default function MapaTarefasScreen() {
   const [appliedFilters, setAppliedFilters] = useState(EMPTY_FILTERS);
   const [filterError, setFilterError] = useState<string | null>(null);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
+  const [mapFocusKey, setMapFocusKey] = useState(0);
+  const loadSequence = useRef(0);
 
   const reload = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     try {
       setError('');
       const [ticketData, taskData] = await Promise.all([
         gridService.listChamados(),
         gridService.listTarefas(),
       ]);
+      if (sequence !== loadSequence.current) return;
       setTickets(ticketData);
       setTasks(taskData);
     } catch (loadError) {
+      if (sequence !== loadSequence.current) return;
       setError(
         loadError instanceof Error
           ? loadError.message
           : 'Nao foi possivel carregar a localizacao dos chamados.'
       );
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void reload();
+    return () => { loadSequence.current += 1; };
   }, [reload]);
 
   useEffect(() => {
@@ -243,10 +254,12 @@ export default function MapaTarefasScreen() {
         <LazyCampusMap3DContainer
           ticketMarkers={filteredMarkers}
           highlightTicketId={selectedMarkerId}
+          focusKey={mapFocusKey}
+          visibleBlockIds={appliedFilters.blockId ? [appliedFilters.blockId as 'A' | 'B' | 'C' | 'D'] : undefined}
           onSelectTicket={setSelectedMarkerId}
           moduleLabel="SENAI Grid"
           minHeight={520}
-          fallback={<CampusMap />}
+          fallback={<FeedbackMessage variant="warning" message="Mapa 3D indisponível. Consulte os atendimentos na lista abaixo." />}
         />
       </SurfaceCard>
 
@@ -307,7 +320,7 @@ export default function MapaTarefasScreen() {
               meta={marker.assignee ?? 'Sem responsavel'}
               initials={marker.kind === 'ticket' ? 'CH' : 'TF'}
               accent={ticketMarkerColor(marker)}
-              onPress={() => setSelectedMarkerId(marker.id)}
+              onPress={() => { setSelectedMarkerId(marker.id); setMapFocusKey((key) => key + 1); }}
             />
           ))
         ) : (

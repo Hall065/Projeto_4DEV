@@ -10,6 +10,7 @@ export type ChamadoStatus =
 export type TarefaStatus = 'a_fazer' | 'em_andamento' | 'concluida' | 'concluido' | 'cancelado';
 
 export interface Chamado {
+  campus_room_id?: string | null;
   id: string;
   codigo: string;
   solicitante_id: string;
@@ -64,6 +65,7 @@ export interface ChamadoAnexo {
 }
 
 export interface Tarefa {
+  campus_room_id?: string | null;
   id: string;
   chamado_id: string;
   codigo?: string | null;
