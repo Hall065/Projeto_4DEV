@@ -20,6 +20,24 @@ return [
     'frontend_url' => env('FRONTEND_URL', 'http://127.0.0.1:5173'),
 
     /*
+    | Auth da API: true = mesmo Supabase Auth do Mobile (JWT).
+    | false = Sanctum local (SQLite/Laragon clássico).
+    */
+    'use_supabase_auth' => filter_var(env('HUB_USE_SUPABASE_AUTH', false), FILTER_VALIDATE_BOOLEAN),
+
+    /*
+    | Chaves UUID textuais nos modelos (public.users / grid_tickets views).
+    | Ativar junto com DB pgsql do projeto nmaftnueudtwizccenrm.
+    */
+    'shared_uuid_keys' => filter_var(env('DB_SHARED_UUID_KEYS', false), FILTER_VALIDATE_BOOLEAN),
+
+    /*
+    | Mídia: cloudinary_images = só imagens (perfil/aluno/evidência);
+    | cloudinary_all = anexos também (legado); local = disco.
+    */
+    'media_driver' => env('HUB_MEDIA_DRIVER', 'cloudinary_images'),
+
+    /*
     | Posições no mapa 3D do campus: true = simulação (demo), false = ocultar aviso (futuro: coords reais).
     */
     'campus_map_simulation' => env('CAMPUS_MAP_SIMULATION', true),

@@ -56,25 +56,28 @@ Route::get('/public-config', [PublicConfigController::class, 'index']);
 
 Route::post('/access-requests', [AccessRequestController::class, 'store'])->middleware('throttle:5,1');
 
-Route::prefix('auth')->group(function (): void {
+$authenticatedApi = 'auth:'.config('auth.api_guard', 'sanctum');
+
+Route::prefix('auth')->group(function () use ($authenticatedApi): void {
+    // Login/recuperacao disponíveis nos dois modos (Sanctum local ou proxy Supabase Auth).
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
 
-    Route::middleware('auth:sanctum')->group(function (): void {
+    Route::middleware($authenticatedApi)->group(function () use ($authenticatedApi): void {
         Route::get('/me', [AuthController::class, 'me']);
         Route::get('/permissions-catalog', [AuthController::class, 'permissionsCatalog']);
         Route::put('/me', [AuthController::class, 'update']);
         Route::post('/avatar', [AuthController::class, 'updateAvatar']);
         Route::delete('/avatar', [AuthController::class, 'deleteAvatar']);
-        Route::put('/password', [AuthController::class, 'changePassword']);
         Route::get('/notification-preferences', [NotificationController::class, 'preferences']);
         Route::put('/notification-preferences', [NotificationController::class, 'updatePreferences']);
+        Route::put('/password', [AuthController::class, 'changePassword']);
         Route::post('/logout', [AuthController::class, 'logout']);
     });
 });
 
-Route::middleware('auth:sanctum')->group(function (): void {
+Route::middleware($authenticatedApi)->group(function () use ($authenticatedApi): void {
     Route::get('/search', GlobalSearchController::class);
 
     Route::prefix('notifications')->group(function (): void {
@@ -277,35 +280,38 @@ Route::middleware('auth:sanctum')->group(function (): void {
         });
     });
 
-    Route::prefix('safe')->middleware('permission:safe.access')->group(function (): void {
-        Route::get('/dashboard', [SafeDashboardController::class, 'index'])->middleware('permission:safe.dashboard');
+    // Safe Laravel REST só no Sanctum. No modo Supabase Auth o Safe é via RPC/SDK (Mobile).
+    if ($authenticatedApi === 'auth:sanctum') {
+        Route::prefix('safe')->middleware('permission:safe.access')->group(function (): void {
+            Route::get('/dashboard', [SafeDashboardController::class, 'index'])->middleware('permission:safe.dashboard');
 
-        Route::middleware('permission:safe.students.manage')->group(function (): void {
-            Route::get('/students', [SafeStudentController::class, 'index']);
-            Route::post('/students', [SafeStudentController::class, 'store']);
-            Route::get('/students/{safeStudent}', [SafeStudentController::class, 'show']);
-            Route::put('/students/{safeStudent}', [SafeStudentController::class, 'update']);
-            Route::delete('/students/{safeStudent}', [SafeStudentController::class, 'destroy']);
-        });
+            Route::middleware('permission:safe.students.manage')->group(function (): void {
+                Route::get('/students', [SafeStudentController::class, 'index']);
+                Route::post('/students', [SafeStudentController::class, 'store']);
+                Route::get('/students/{safeStudent}', [SafeStudentController::class, 'show']);
+                Route::put('/students/{safeStudent}', [SafeStudentController::class, 'update']);
+                Route::delete('/students/{safeStudent}', [SafeStudentController::class, 'destroy']);
+            });
 
-        Route::middleware('permission:safe.authorizations.manage')->group(function (): void {
-            Route::get('/authorizations', [SafeAuthorizationController::class, 'index']);
-            Route::post('/authorizations', [SafeAuthorizationController::class, 'store']);
-            Route::get('/authorizations/{safeAuthorization}', [SafeAuthorizationController::class, 'show']);
-            Route::put('/authorizations/{safeAuthorization}', [SafeAuthorizationController::class, 'update']);
-            Route::get('/authorizations/{safeAuthorization}/history', [SafeAuthorizationController::class, 'history']);
-        });
+            Route::middleware('permission:safe.authorizations.manage')->group(function (): void {
+                Route::get('/authorizations', [SafeAuthorizationController::class, 'index']);
+                Route::post('/authorizations', [SafeAuthorizationController::class, 'store']);
+                Route::get('/authorizations/{safeAuthorization}', [SafeAuthorizationController::class, 'show']);
+                Route::put('/authorizations/{safeAuthorization}', [SafeAuthorizationController::class, 'update']);
+                Route::get('/authorizations/{safeAuthorization}/history', [SafeAuthorizationController::class, 'history']);
+            });
 
-        Route::prefix('teacher')->middleware('permission:safe.approve')->group(function (): void {
-            Route::get('/authorizations', [SafeTeacherController::class, 'index']);
-            Route::post('/authorizations/{safeAuthorization}/approve', [SafeTeacherController::class, 'approve']);
-            Route::post('/authorizations/{safeAuthorization}/deny', [SafeTeacherController::class, 'deny']);
-        });
+            Route::prefix('teacher')->middleware('permission:safe.approve')->group(function (): void {
+                Route::get('/authorizations', [SafeTeacherController::class, 'index']);
+                Route::post('/authorizations/{safeAuthorization}/approve', [SafeTeacherController::class, 'approve']);
+                Route::post('/authorizations/{safeAuthorization}/deny', [SafeTeacherController::class, 'deny']);
+            });
 
-        Route::prefix('portaria')->middleware('permission:safe.portaria')->group(function (): void {
-            Route::get('/authorizations', [SafePortariaController::class, 'index']);
-            Route::post('/authorizations/{safeAuthorization}/confirm', [SafePortariaController::class, 'confirm']);
-            Route::post('/authorizations/{safeAuthorization}/deny', [SafePortariaController::class, 'deny']);
+            Route::prefix('portaria')->middleware('permission:safe.portaria')->group(function (): void {
+                Route::get('/authorizations', [SafePortariaController::class, 'index']);
+                Route::post('/authorizations/{safeAuthorization}/confirm', [SafePortariaController::class, 'confirm']);
+                Route::post('/authorizations/{safeAuthorization}/deny', [SafePortariaController::class, 'deny']);
+            });
         });
-    });
+    }
 });

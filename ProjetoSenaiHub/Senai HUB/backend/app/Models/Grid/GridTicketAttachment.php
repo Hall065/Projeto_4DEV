@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\UsesSharedUuidKeys;
 
 #[Fillable([
     'grid_ticket_id',
@@ -20,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class GridTicketAttachment extends Model
 {
+    use UsesSharedUuidKeys;
+
     /** @return BelongsTo<GridTicket, $this> */
     public function ticket(): BelongsTo
     {

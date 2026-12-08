@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use App\Auth\SupabaseUserResolver;
 use App\Mail\HubResetPasswordMail;
 use App\Models\User;
 use App\Services\Media\HubMediaUploadService;
@@ -9,6 +10,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
@@ -19,13 +21,30 @@ class AuthService
 {
     public function __construct(
         private readonly HubMediaUploadService $media,
+        private readonly SupabaseUserResolver $supabase,
     ) {}
+
+    public function usesSupabaseAuth(): bool
+    {
+        return (bool) config('hub.use_supabase_auth', false)
+            || config('auth.api_guard') === 'supabase';
+    }
 
     /**
      * @return array{user: User, token: string}
      */
     public function login(string $email, string $password): array
     {
+        if ($this->usesSupabaseAuth()) {
+            $grant = $this->supabase->passwordGrant($email, $password);
+            $user = $this->supabase->resolveLocalUser($grant['user']['id'], $grant['user']['email']);
+
+            return [
+                'user' => $user,
+                'token' => $grant['access_token'],
+            ];
+        }
+
         $user = User::query()->where('email', $email)->first();
 
         if (! $user || ! Hash::check($password, $user->password)) {
@@ -59,7 +78,6 @@ class AuthService
     {
         $this->deleteStoredAvatar($user);
 
-        // purpose=perfil exige targetId === owner (auth.uid / hub.usuarios.id)
         $ownerId = app(\App\Services\Media\HubArquivosRepository::class)->resolveEnviadoPor($user);
         $uploaded = $this->media->uploadFile(
             $file,
@@ -114,6 +132,32 @@ class AuthService
 
     public function changePassword(User $user, string $currentPassword, string $newPassword): void
     {
+        if ($this->usesSupabaseAuth()) {
+            $this->supabase->passwordGrant((string) $user->email, $currentPassword);
+
+            $base = rtrim((string) config('services.supabase.url'), '/');
+            $service = (string) config('services.supabase.service_role_key');
+            $uid = (string) ($user->supabase_user_id ?: $user->id);
+
+            $response = Http::timeout(20)
+                ->withHeaders([
+                    'apikey' => $service,
+                    'Authorization' => 'Bearer '.$service,
+                    'Content-Type' => 'application/json',
+                ])
+                ->put($base.'/auth/v1/admin/users/'.$uid, [
+                    'password' => $newPassword,
+                ]);
+
+            if (! $response->successful()) {
+                throw ValidationException::withMessages([
+                    'password' => ['Nao foi possivel atualizar a senha no Supabase Auth.'],
+                ]);
+            }
+
+            return;
+        }
+
         if (! Hash::check($currentPassword, $user->password)) {
             throw ValidationException::withMessages([
                 'current_password' => ['Senha atual incorreta.'],
@@ -148,6 +192,12 @@ class AuthService
 
     public function logout(?Authenticatable $user): void
     {
+        if ($this->usesSupabaseAuth()) {
+            Auth::guard('web')->logout();
+
+            return;
+        }
+
         if ($user instanceof User) {
             $token = $user->currentAccessToken();
             if ($token !== null) {
@@ -160,6 +210,12 @@ class AuthService
 
     public function sendPasswordResetLink(string $email): void
     {
+        if ($this->usesSupabaseAuth()) {
+            $this->supabase->requestPasswordRecovery($email);
+
+            return;
+        }
+
         $user = User::query()->where('email', $email)->first();
 
         if (! $user) {
@@ -182,6 +238,12 @@ class AuthService
      */
     public function resetPassword(array $data): void
     {
+        if ($this->usesSupabaseAuth()) {
+            throw ValidationException::withMessages([
+                'email' => ['No modo Supabase, use o link de recuperacao enviado por e-mail (Auth).'],
+            ]);
+        }
+
         $status = Password::broker()->reset(
             [
                 'email' => $data['email'],

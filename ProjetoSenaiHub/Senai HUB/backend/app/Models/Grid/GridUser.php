@@ -6,6 +6,7 @@ use App\Models\HubPerson;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use App\Support\UsesSharedUuidKeys;
 
 #[Fillable([
     'user_id',
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Model;
 ])]
 class GridUser extends Model
 {
+    use UsesSharedUuidKeys;
+
     /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<User, $this> */
     public function user()
     {

@@ -21,6 +21,11 @@ return [
     ],
 
     /*
+    | Guard da API REST: sanctum (local) ou supabase (JWT compartilhado com Mobile).
+    */
+    'api_guard' => filter_var(env('HUB_USE_SUPABASE_AUTH', false), FILTER_VALIDATE_BOOLEAN) ? 'supabase' : 'sanctum',
+
+    /*
     |--------------------------------------------------------------------------
     | Authentication Guards
     |--------------------------------------------------------------------------
@@ -40,6 +45,10 @@ return [
     'guards' => [
         'web' => [
             'driver' => 'session',
+            'provider' => 'users',
+        ],
+        'supabase' => [
+            'driver' => 'supabase',
             'provider' => 'users',
         ],
     ],

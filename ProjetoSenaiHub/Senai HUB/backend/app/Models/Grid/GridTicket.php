@@ -2,6 +2,7 @@
 
 namespace App\Models\Grid;
 
+use App\Support\UsesSharedUuidKeys;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -35,6 +36,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class GridTicket extends Model
 {
+    use UsesSharedUuidKeys;
+
     protected function casts(): array
     {
         return [

@@ -4,6 +4,7 @@ namespace App\Models\Grid;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use App\Support\UsesSharedUuidKeys;
 
 #[Fillable([
     'title',
@@ -24,6 +25,8 @@ use Illuminate\Database\Eloquent\Model;
 ])]
 class GridInventoryItem extends Model
 {
+    use UsesSharedUuidKeys;
+
     protected function casts(): array
     {
         return [

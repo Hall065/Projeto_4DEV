@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Support\UsesSharedUuidKeys;
 
 #[Fillable([
     'user_id',
@@ -23,6 +24,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class HubNotification extends Model
 {
+    use UsesSharedUuidKeys;
+
     protected function casts(): array
     {
         return [

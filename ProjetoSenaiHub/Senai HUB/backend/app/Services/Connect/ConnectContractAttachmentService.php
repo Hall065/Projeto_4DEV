@@ -5,8 +5,11 @@ namespace App\Services\Connect;
 use App\Models\Connect\ConnectContract;
 use App\Models\Connect\ConnectContractAttachment;
 use App\Models\User;
+use App\Services\Media\HubMediaPolicy;
 use App\Services\Media\HubMediaUploadService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ConnectContractAttachmentService
@@ -25,29 +28,47 @@ class ConnectContractAttachmentService
             ]);
         }
 
-        try {
-            $uploaded = $this->media->uploadFile(
-                $file,
-                HubMediaUploadService::PURPOSE_CONTRATO,
-                'contrato',
-                $contract->id,
-                $user,
-            );
-        } catch (\Throwable $exception) {
-            throw ValidationException::withMessages([
-                'file' => $exception->getMessage(),
+        $mime = $file->getMimeType() ?? 'application/octet-stream';
+
+        if (HubMediaPolicy::shouldUseCloudinary($mime, HubMediaUploadService::PURPOSE_CONTRATO)) {
+            try {
+                $uploaded = $this->media->uploadFile(
+                    $file,
+                    HubMediaUploadService::PURPOSE_CONTRATO,
+                    'contrato',
+                    $contract->id,
+                    $user,
+                );
+            } catch (\Throwable $exception) {
+                throw ValidationException::withMessages([
+                    'file' => $exception->getMessage(),
+                ]);
+            }
+
+            return $contract->attachments()->create([
+                'uploaded_by_user_id' => $user?->id,
+                'arquivo_id' => $uploaded['arquivo_id'],
+                'original_name' => $uploaded['original_name'],
+                'mime_type' => $uploaded['mime_type'],
+                'size_bytes' => $uploaded['tamanho_bytes'],
+                'disk_path' => '',
+                'url' => $uploaded['url_segura'],
+                'public_id' => $uploaded['public_id'],
+                'is_generated' => $isGenerated,
             ]);
         }
 
+        $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
+        $filename = Str::uuid()->toString().'.'.$extension;
+        $path = $file->storeAs('contracts/'.$contract->id, $filename, 'public');
+
         return $contract->attachments()->create([
             'uploaded_by_user_id' => $user?->id,
-            'arquivo_id' => $uploaded['arquivo_id'],
-            'original_name' => $uploaded['original_name'],
-            'mime_type' => $uploaded['mime_type'],
-            'size_bytes' => $uploaded['tamanho_bytes'],
-            'disk_path' => '',
-            'url' => $uploaded['url_segura'],
-            'public_id' => $uploaded['public_id'],
+            'original_name' => $file->getClientOriginalName(),
+            'mime_type' => $mime,
+            'size_bytes' => $file->getSize() ?: 0,
+            'disk_path' => $path,
+            'url' => Storage::disk('public')->url($path),
             'is_generated' => $isGenerated,
         ]);
     }
@@ -66,32 +87,49 @@ class ConnectContractAttachmentService
             ]);
         }
 
-        try {
-            $uploaded = $this->media->uploadContents(
-                $contents,
-                $originalName,
-                $mimeType,
-                strlen($contents),
-                HubMediaUploadService::PURPOSE_CONTRATO,
-                'contrato',
-                $contract->id,
-                $user,
-            );
-        } catch (\Throwable $exception) {
-            throw ValidationException::withMessages([
-                'file' => $exception->getMessage(),
+        if (HubMediaPolicy::shouldUseCloudinary($mimeType, HubMediaUploadService::PURPOSE_CONTRATO)) {
+            try {
+                $uploaded = $this->media->uploadContents(
+                    $contents,
+                    $originalName,
+                    $mimeType,
+                    strlen($contents),
+                    HubMediaUploadService::PURPOSE_CONTRATO,
+                    'contrato',
+                    $contract->id,
+                    $user,
+                );
+            } catch (\Throwable $exception) {
+                throw ValidationException::withMessages([
+                    'file' => $exception->getMessage(),
+                ]);
+            }
+
+            return $contract->attachments()->create([
+                'uploaded_by_user_id' => $user?->id,
+                'arquivo_id' => $uploaded['arquivo_id'],
+                'original_name' => $uploaded['original_name'],
+                'mime_type' => $uploaded['mime_type'],
+                'size_bytes' => $uploaded['tamanho_bytes'],
+                'disk_path' => '',
+                'url' => $uploaded['url_segura'],
+                'public_id' => $uploaded['public_id'],
+                'is_generated' => $isGenerated,
             ]);
         }
 
+        $extension = pathinfo($originalName, PATHINFO_EXTENSION) ?: 'bin';
+        $filename = Str::uuid()->toString().'.'.$extension;
+        $path = 'contracts/'.$contract->id.'/'.$filename;
+        Storage::disk('public')->put($path, $contents);
+
         return $contract->attachments()->create([
             'uploaded_by_user_id' => $user?->id,
-            'arquivo_id' => $uploaded['arquivo_id'],
-            'original_name' => $uploaded['original_name'],
-            'mime_type' => $uploaded['mime_type'],
-            'size_bytes' => $uploaded['tamanho_bytes'],
-            'disk_path' => '',
-            'url' => $uploaded['url_segura'],
-            'public_id' => $uploaded['public_id'],
+            'original_name' => $originalName,
+            'mime_type' => $mimeType,
+            'size_bytes' => strlen($contents),
+            'disk_path' => $path,
+            'url' => Storage::disk('public')->url($path),
             'is_generated' => $isGenerated,
         ]);
     }
@@ -100,6 +138,8 @@ class ConnectContractAttachmentService
     {
         if (filled($attachment->arquivo_id)) {
             $this->media->deleteArquivo((string) $attachment->arquivo_id);
+        } elseif (filled($attachment->disk_path)) {
+            Storage::disk('public')->delete($attachment->disk_path);
         }
 
         $attachment->delete();
@@ -117,7 +157,7 @@ class ConnectContractAttachmentService
         }
 
         if (filled($attachment->disk_path)) {
-            return \Illuminate\Support\Facades\Storage::disk('public')->url($attachment->disk_path);
+            return Storage::disk('public')->url($attachment->disk_path);
         }
 
         return '';

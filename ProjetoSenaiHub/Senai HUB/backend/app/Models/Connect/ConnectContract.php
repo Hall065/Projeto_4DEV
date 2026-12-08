@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\UsesSharedUuidKeys;
 
 #[Fillable([
     'connect_student_id',
@@ -20,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class ConnectContract extends Model
 {
+    use UsesSharedUuidKeys;
+
     protected function casts(): array
     {
         return [
