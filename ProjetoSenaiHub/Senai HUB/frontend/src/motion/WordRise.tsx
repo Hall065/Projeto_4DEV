@@ -13,17 +13,24 @@ type WordRiseProps = {
   text?: string
   segments?: WordRiseSegment[]
   className?: string
-  /** Extra class on every word span (or per-word via function). */
+  /** Extra class on every word/letter span. */
   wordClassName?: string
   as?: ElementType
-  /** Delay before the first word (seconds). */
+  /** Delay before the first unit (seconds). */
   delay?: number
-  /** Gap between consecutive words — Portfolio Intro uses 0.08. */
+  /** Gap between consecutive units. */
   stagger?: number
-  /** Rise duration per word — Portfolio Intro uses 1. */
+  /** Rise duration per unit. */
   durationSec?: number
-  /** Initial y as % of word height — Portfolio Intro uses 120. */
+  /** Initial y as % of unit height. */
   yPercent?: number
+  /** `word` (default) or per-letter rise for titles. */
+  unit?: 'word' | 'letter'
+  /**
+   * When false, units stay in the hidden (pre-rise) state.
+   * Useful with scroll-direction gates on the landing page.
+   */
+  active?: boolean
   /**
    * `settings` (default) — landing/decorative; OS reduce alone does not freeze.
    * `all` — also respect prefers-reduced-motion.
@@ -32,34 +39,73 @@ type WordRiseProps = {
 }
 
 type FlatWord = {
-  word: string
+  text: string
   className?: string
   key: string
+  trailSpace?: boolean
+}
+
+type LetterWordGroup = {
+  key: string
+  className?: string
+  letters: string[]
+  /** Soft wrap opportunity after this word. */
+  trailSpace?: boolean
 }
 
 function flattenWords(text: string | undefined, segments: WordRiseSegment[] | undefined): FlatWord[] {
-  const parts: WordRiseSegment[] =
-    segments?.length ? segments : text != null ? [{ text }] : []
+  const parts: WordRiseSegment[] = segments?.length ? segments : text != null ? [{ text }] : []
 
   const out: FlatWord[] = []
   let n = 0
   for (const part of parts) {
     const words = part.text.trim().split(/\s+/).filter(Boolean)
-    for (const word of words) {
+    words.forEach((word, wi) => {
       out.push({
-        word,
+        text: word,
         className: part.className,
         key: `${n}-${word}`,
+        trailSpace: wi < words.length - 1,
       })
       n += 1
-    }
+    })
   }
   return out
 }
 
+/** Keep each word as one unbreakable group so letters never wrap mid-word. */
+function flattenLetterGroups(
+  text: string | undefined,
+  segments: WordRiseSegment[] | undefined,
+): LetterWordGroup[] {
+  const parts: WordRiseSegment[] = segments?.length ? segments : text != null ? [{ text }] : []
+  const groups: LetterWordGroup[] = []
+  let n = 0
+
+  parts.forEach((part, partIndex) => {
+    const words = part.text.trim().split(/\s+/).filter(Boolean)
+    words.forEach((word, wi) => {
+      groups.push({
+        key: `${n}-${word}`,
+        className: part.className,
+        letters: Array.from(word),
+        trailSpace: wi < words.length - 1 || partIndex < parts.length - 1,
+      })
+      n += 1
+    })
+  })
+
+  // Last group should not force a trailing space.
+  if (groups.length > 0) {
+    groups[groups.length - 1] = { ...groups[groups.length - 1], trailSpace: false }
+  }
+
+  return groups
+}
+
 /**
- * Portfolio Intro-style word rise: each word clips and slides up in sequence.
- * GSAP reference: yPercent 120, stagger 0.08, duration 1, power4.out.
+ * Rise reveal for titles: word-by-word (Portfolio) or letter-by-letter (landing titles).
+ * Letter mode wraps each word in `whitespace-nowrap` so line breaks never split a word.
  */
 export function WordRise({
   text,
@@ -71,30 +117,64 @@ export function WordRise({
   stagger = 0.08,
   durationSec = 1,
   yPercent = 120,
+  unit = 'word',
+  active = true,
   preferenceMode = 'settings',
 }: WordRiseProps) {
   const reduceMotion = useMotionPreference(preferenceMode)
-  const words = flattenWords(text, segments)
+  const play = active && !reduceMotion
 
-  const children: ReactNode = words.map((item, i) => (
-    <span
-      key={item.key}
-      className="mr-[0.28em] inline-block overflow-hidden align-bottom last:mr-0"
-    >
-      <motion.span
-        className={['inline-block', wordClassName, item.className].filter(Boolean).join(' ')}
-        initial={reduceMotion ? false : { y: `${yPercent}%` }}
-        animate={{ y: 0 }}
-        transition={{
-          duration: reduceMotion ? 0 : durationSec,
-          ease: easing.marketing,
-          delay: reduceMotion ? 0 : delay + i * stagger,
-        }}
-      >
-        {item.word}
-      </motion.span>
-    </span>
-  ))
+  let letterIndex = 0
+
+  const children: ReactNode =
+    unit === 'letter'
+      ? flattenLetterGroups(text, segments).map((group) => (
+          <span
+            key={group.key}
+            className={`inline-block whitespace-nowrap align-bottom${group.trailSpace ? ' mr-[0.28em]' : ''}`}
+          >
+            {group.letters.map((ch) => {
+              const i = letterIndex
+              letterIndex += 1
+              return (
+                <span key={`${group.key}-${i}`} className="inline-block overflow-hidden align-bottom">
+                  <motion.span
+                    className={['inline-block', wordClassName, group.className].filter(Boolean).join(' ')}
+                    initial={reduceMotion ? false : { y: `${yPercent}%` }}
+                    animate={play || reduceMotion ? { y: 0 } : { y: `${yPercent}%` }}
+                    transition={{
+                      duration: reduceMotion ? 0 : durationSec,
+                      ease: easing.marketing,
+                      delay: play ? delay + i * stagger : 0,
+                    }}
+                  >
+                    {ch}
+                  </motion.span>
+                </span>
+              )
+            })}
+          </span>
+        ))
+      : flattenWords(text, segments).map((item, i) => (
+          <span
+            key={item.key}
+            className="mr-[0.28em] inline-block overflow-hidden align-bottom last:mr-0"
+          >
+            <motion.span
+              className={['inline-block', wordClassName, item.className].filter(Boolean).join(' ')}
+              initial={reduceMotion ? false : { y: `${yPercent}%` }}
+              animate={play || reduceMotion ? { y: 0 } : { y: `${yPercent}%` }}
+              transition={{
+                duration: reduceMotion ? 0 : durationSec,
+                ease: easing.marketing,
+                delay: play ? delay + i * stagger : 0,
+              }}
+            >
+              {item.text}
+            </motion.span>
+            {item.trailSpace ? ' ' : null}
+          </span>
+        ))
 
   return createElement(as, { className }, children)
 }

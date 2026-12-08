@@ -64,16 +64,16 @@ export function GridDashboardPage() {
         <QueryErrorBanner message={error ?? t('grid.dashboard.loadError')} onRetry={() => reload(true)} />
       )}
 
-      <StaggerChildren className="mb-6 grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" delay={0.06}>
+      <StaggerChildren className="mb-5 grid w-full min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-4" delay={0.06}>
         {loading || !kpis ? (
           Array.from({ length: 4 }).map((_, i) => (
-            <MotionItem key={i}>
+            <MotionItem key={i} className="h-full">
               <KpiCardSkeleton />
             </MotionItem>
           ))
         ) : (
           <>
-            <MotionItem>
+            <MotionItem className="h-full">
               <KpiCard
                 icon={ClipboardList}
                 label={t('grid.dashboard.kpis.openTickets')}
@@ -83,7 +83,7 @@ export function GridDashboardPage() {
                 to="/grid/chamados"
               />
             </MotionItem>
-            <MotionItem>
+            <MotionItem className="h-full">
               <KpiCard
                 icon={Wrench}
                 label={t('grid.dashboard.kpis.inProgress')}
@@ -93,7 +93,7 @@ export function GridDashboardPage() {
                 to="/grid/tarefas"
               />
             </MotionItem>
-            <MotionItem>
+            <MotionItem className="h-full">
               <KpiCard
                 icon={CheckCircle2}
                 label={t('grid.dashboard.kpis.completedMonth')}
@@ -103,7 +103,7 @@ export function GridDashboardPage() {
                 to="/grid/chamados"
               />
             </MotionItem>
-            <MotionItem>
+            <MotionItem className="h-full">
               <KpiCard
                 icon={Package}
                 label={t('grid.dashboard.kpis.lowStock')}
@@ -118,7 +118,7 @@ export function GridDashboardPage() {
       </StaggerChildren>
 
       <FadeIn delay={0.1}>
-        <ConnectCard className="mb-6 min-w-0 overflow-hidden">
+        <ConnectCard className="mb-5 min-w-0 overflow-hidden">
           <div className="flex flex-col gap-3 border-b border-hub-border/60 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <h2 className="text-lg font-semibold text-hub-navy">{t('grid.dashboard.recentTickets.title')}</h2>
             <Link to="/grid/chamados">
@@ -126,9 +126,9 @@ export function GridDashboardPage() {
             </Link>
           </div>
           {loading ? (
-            <ConnectLoadingSpinner label={t('grid.dashboard.recentTickets.loading')} className="min-h-[140px]" />
+            <ConnectLoadingSpinner label={t('grid.dashboard.recentTickets.loading')} className="min-h-[120px]" />
           ) : (data?.recent_tickets.length ?? 0) === 0 ? (
-            <p className="px-4 py-10 text-center text-sm text-hub-text-muted sm:px-6">
+            <p className="px-4 py-6 text-center text-sm text-hub-text-muted sm:px-6">
               {t('grid.dashboard.recentTickets.empty')}
             </p>
           ) : (
@@ -178,16 +178,16 @@ export function GridDashboardPage() {
         </ConnectCard>
       </FadeIn>
 
-      <StaggerChildren className="mb-6 grid w-full min-w-0 grid-cols-1 gap-6 lg:grid-cols-2" delay={0.12}>
-        <MotionItem>
+      <StaggerChildren className="mb-5 grid w-full min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2" delay={0.12}>
+        <MotionItem className="min-w-0">
           <ConnectCard className="min-w-0 overflow-hidden">
             <h2 className="border-b border-hub-border/60 px-4 py-4 text-lg font-semibold text-hub-navy sm:px-6 sm:text-xl">
               {t('grid.dashboard.lowStock.title')}
             </h2>
             {loading ? (
-              <ConnectLoadingSpinner label={t('grid.dashboard.lowStock.loading')} className="min-h-[200px]" />
+              <ConnectLoadingSpinner label={t('grid.dashboard.lowStock.loading')} className="min-h-[120px]" />
             ) : (data?.low_stock_items.length ?? 0) === 0 ? (
-              <p className="px-4 py-10 text-center text-sm text-hub-text-muted sm:px-6">
+              <p className="px-4 py-6 text-center text-sm text-hub-text-muted sm:px-6">
                 {t('grid.dashboard.kpis.lowStock')}
               </p>
             ) : (
@@ -224,21 +224,21 @@ export function GridDashboardPage() {
           </ConnectCard>
         </MotionItem>
 
-        <MotionItem>
-          <div className="flex min-w-0 flex-col gap-6">
+        <MotionItem className="min-w-0">
+          <div className="flex min-w-0 flex-col gap-5">
             <ConnectCard className="p-4 sm:p-6">
-              <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="mb-3 flex items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold text-hub-navy sm:text-xl">{t('grid.dashboard.urgent.title')}</h2>
                 <Link to="/grid/chamados" className="text-xs font-medium text-hub-red hover:underline">
                   {t('grid.dashboard.urgent.viewTickets')}
                 </Link>
               </div>
               {loading ? (
-                <ConnectLoadingSpinner className="min-h-[160px]" />
+                <ConnectLoadingSpinner className="min-h-[100px]" />
               ) : (data?.urgent_items.length ?? 0) === 0 ? (
-                <p className="py-6 text-center text-sm text-hub-text-muted">{t('grid.dashboard.urgent.empty')}</p>
+                <p className="py-4 text-center text-sm text-hub-text-muted">{t('grid.dashboard.urgent.empty')}</p>
               ) : (
-                <ul className="scrollbar-glass-inset max-h-[320px] space-y-3 overflow-y-auto pr-1">
+                <ul className="scrollbar-glass-inset max-h-[min(20rem,40vh)] space-y-3 overflow-y-auto pr-1">
                   {data?.urgent_items.map((item) => (
                     <li key={item.id}>
                       <HoverLift>
@@ -264,18 +264,18 @@ export function GridDashboardPage() {
             </ConnectCard>
 
             <ConnectCard className="p-4 sm:p-6">
-              <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="mb-3 flex items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold text-hub-navy sm:text-xl">{t('grid.dashboard.activities.title')}</h2>
                 <Link to="/grid/tarefas" className="text-xs font-medium text-hub-red hover:underline">
                   {t('grid.dashboard.activities.viewTasks')}
                 </Link>
               </div>
               {loading ? (
-                <ConnectLoadingSpinner className="min-h-[160px]" />
+                <ConnectLoadingSpinner className="min-h-[100px]" />
               ) : (
-                <ul className="scrollbar-glass-inset max-h-[320px] space-y-3 overflow-y-auto pr-1">
+                <ul className="scrollbar-glass-inset max-h-[min(20rem,40vh)] space-y-3 overflow-y-auto pr-1">
                   {(data?.activities ?? []).length === 0 ? (
-                    <li className="py-6 text-center text-sm text-hub-text-muted">{t('grid.dashboard.activities.title')}</li>
+                    <li className="py-4 text-center text-sm text-hub-text-muted">{t('grid.dashboard.activities.title')}</li>
                   ) : (
                     data?.activities.map((a) => (
                       <li key={a.id}>
@@ -311,8 +311,8 @@ export function GridDashboardPage() {
       </StaggerChildren>
 
       <FadeIn whenVisible delay={0.06}>
-        <ConnectCard className="mb-6 min-w-0 p-4 sm:p-6 lg:p-8">
-          <h2 className="mb-6 text-lg font-semibold text-hub-navy sm:mb-8 sm:text-xl">{t('grid.dashboard.charts.quickReports')}</h2>
+        <ConnectCard className="mb-5 min-w-0 p-4 sm:p-6 lg:p-8">
+          <h2 className="mb-5 text-lg font-semibold text-hub-navy sm:mb-6 sm:text-xl">{t('grid.dashboard.charts.quickReports')}</h2>
           <GridQuickReportsSection
             loading={loading}
             maintenanceBreakdown={data?.maintenance_breakdown ?? []}
@@ -326,7 +326,7 @@ export function GridDashboardPage() {
       </FadeIn>
 
       <FadeIn whenVisible delay={0.08}>
-        <ConnectCard className="mb-6 p-4 sm:p-6">
+        <ConnectCard className="mb-5 p-4 sm:p-6">
           <h2 className="mb-4 text-lg font-semibold text-hub-navy sm:text-xl">{t('grid.dashboard.charts.priority')}</h2>
           <GridDistributionDonut
             loading={loading}

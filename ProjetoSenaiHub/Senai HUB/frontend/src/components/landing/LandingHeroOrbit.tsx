@@ -19,9 +19,22 @@ const ORBIT_MODULES: { slug: SidebarAppSlug; accent: string; src: string }[] = [
   { slug: 'safe', accent: '#7B4FC7', src: safeOrbitChip },
 ]
 
+/** Boot → orbit rendezvous (ms). Orbit already drifts during this window. */
+const INTRO_MS = 1650
+
+function easeOutCubic(t: number) {
+  const x = Math.min(1, Math.max(0, t))
+  return 1 - (1 - x) ** 3
+}
+
+function lerp(a: number, b: number, t: number) {
+  return a + (b - a) * t
+}
+
 /**
  * Portfolio-style 3D orbit of dark glass module chips around the hero title.
- * Driven only via rAF transforms (immune to CSS transition-duration kills).
+ * After boot, chips fly in from the four opposite screen directions and ease
+ * onto the live orbital path (rAF transforms — immune to CSS transition kills).
  * Decorative motion ignores OS prefers-reduced-motion (Portfolio parity);
  * only Settings → “Reduzir animações” freezes the orbit.
  */
@@ -38,9 +51,7 @@ export function LandingHeroOrbit() {
     const items = itemsRef.current.filter(Boolean) as HTMLDivElement[]
     if (!items.length) return
 
-    // Match Portfolio: always orbit unless Hub Settings explicitly disables motion.
     const reduce = isSettingsReduceMotion()
-    // Slightly faster than Portfolio 0.015 so motion is obvious within ~2s.
     const speed = reduce ? 0 : 0.02
     const phase = (Math.PI * 2) / items.length
 
@@ -49,49 +60,87 @@ export function LandingHeroOrbit() {
       const h = stage.clientHeight
       return {
         rx: Math.min(w * 0.48, 380),
-        // Keep vertical radius inside the title stage so front chips don't cover copy.
         ry: Math.min(h * 0.4, 200),
+        w,
+        h,
       }
     }
 
-    let { rx, ry } = measure()
+    let { rx, ry, w, h } = measure()
     const onResize = () => {
-      ;({ rx, ry } = measure())
+      ;({ rx, ry, w, h } = measure())
     }
     window.addEventListener('resize', onResize)
 
-    const place = (el: HTMLDivElement, i: number, angle: number) => {
+    /** Off-stage origins on the four cardinal rays of the diamond (angle 0). */
+    const entryOrigins = items.map((_, i) => {
+      const a = i * phase
+      const reachX = Math.max(rx * 3.6, w * 0.78, 420)
+      const reachY = Math.max(ry * 3.8, h * 0.78, 360)
+      return {
+        x: Math.cos(a) * reachX,
+        y: Math.sin(a) * reachY,
+      }
+    })
+
+    const orbitPose = (i: number, angle: number) => {
       const a = angle + i * phase
       const depth = Math.sin(a)
       const x = Math.cos(a) * rx
       const y = depth * ry + 12
       const t = (depth + 1) / 2
-      const scale = 0.55 + t * 0.55
-      const opacity = 0.25 + t * 0.75
-      const blur = (1 - t) * 1.2
-      // Title sits at z-10 → back < 10, front > 10 (Portfolio stacking).
-      const zIndex = depth > 0 ? 30 + Math.round(t * 10) : 1 + Math.round(t * 4)
+      return {
+        x,
+        y,
+        depth,
+        t,
+        scale: 0.55 + t * 0.55,
+        opacity: 0.25 + t * 0.75,
+        blur: (1 - t) * 1.2,
+        zIndex: depth > 0 ? 30 + Math.round(t * 10) : 1 + Math.round(t * 4),
+      }
+    }
+
+    const paint = (
+      el: HTMLDivElement,
+      i: number,
+      angle: number,
+      blend: number,
+    ) => {
+      const pose = orbitPose(i, angle)
+      const origin = entryOrigins[i]!
+      const u = blend
+      const x = lerp(origin.x, pose.x, u)
+      const y = lerp(origin.y, pose.y, u)
+      const scale = lerp(0.32, pose.scale, u)
+      const opacity = lerp(0, pose.opacity, Math.min(1, u * 1.12))
+      const blur = lerp(0, pose.blur, u)
 
       el.style.transform = `translate3d(calc(-50% + ${x}px), calc(-50% + ${y}px), 0) scale(${scale})`
       el.style.opacity = String(opacity)
-      el.style.zIndex = String(zIndex)
+      el.style.zIndex = String(pose.zIndex)
       el.style.filter = blur > 0.25 ? `blur(${blur}px)` : 'none'
-      el.dataset.depth = depth > 0.08 ? 'front' : depth < -0.08 ? 'back' : 'side'
+      el.dataset.depth = pose.depth > 0.08 ? 'front' : pose.depth < -0.08 ? 'back' : 'side'
     }
 
     if (reduce) {
-      items.forEach((el, i) => place(el, i, 0))
+      items.forEach((el, i) => paint(el, i, 0, 1))
       return () => window.removeEventListener('resize', onResize)
     }
 
-    const tick = () => {
-      angleRef.current += speed
-      items.forEach((el, i) => place(el, i, angleRef.current))
+    const introStart = performance.now()
+
+    const tick = (now: number) => {
+      const intro = easeOutCubic((now - introStart) / INTRO_MS)
+      // Drift the ring during approach so chips catch a moving orbit, not a static slot.
+      const drift = intro < 1 ? 0.55 + 0.45 * intro : 1
+      angleRef.current += speed * drift
+      items.forEach((el, i) => paint(el, i, angleRef.current, intro))
       rafRef.current = requestAnimationFrame(tick)
     }
 
-    // First paint immediately so chips aren't stuck at opacity:0 for a frame.
-    items.forEach((el, i) => place(el, i, angleRef.current))
+    // First frame: parked off-stage on the four axes (no flash at orbit).
+    items.forEach((el, i) => paint(el, i, angleRef.current, 0))
     rafRef.current = requestAnimationFrame(tick)
 
     return () => {

@@ -56,16 +56,16 @@ export function ConnectOverviewPage() {
         <QueryErrorBanner message={error ?? t('connect.overview.loadError')} onRetry={() => reload(true)} />
       )}
 
-      <StaggerChildren className="mb-6 grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" delay={0.06}>
+      <StaggerChildren className="mb-5 grid w-full min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3" delay={0.06}>
         {loading || !kpis ? (
           Array.from({ length: 6 }).map((_, i) => (
-            <MotionItem key={i}>
+            <MotionItem key={i} className="h-full">
               <KpiCardSkeleton />
             </MotionItem>
           ))
         ) : (
           <>
-            <MotionItem>
+            <MotionItem className="h-full">
               <KpiCard
                 icon={GraduationCap}
                 label={t('connect.overview.kpis.totalStudents')}
@@ -75,7 +75,7 @@ export function ConnectOverviewPage() {
                 to="/connect/alunos"
               />
             </MotionItem>
-            <MotionItem>
+            <MotionItem className="h-full">
               <KpiCard
                 icon={Users}
                 label={t('connect.overview.kpis.totalTeachers')}
@@ -85,7 +85,7 @@ export function ConnectOverviewPage() {
                 to="/connect/professores"
               />
             </MotionItem>
-            <MotionItem>
+            <MotionItem className="h-full">
               <KpiCard
                 icon={School}
                 label={t('connect.overview.kpis.activeClasses')}
@@ -95,7 +95,7 @@ export function ConnectOverviewPage() {
                 to="/connect/turmas"
               />
             </MotionItem>
-            <MotionItem>
+            <MotionItem className="h-full">
               <KpiCard
                 icon={BookOpen}
                 label={t('connect.overview.kpis.activeCourses')}
@@ -105,7 +105,7 @@ export function ConnectOverviewPage() {
                 to="/connect/cursos"
               />
             </MotionItem>
-            <MotionItem>
+            <MotionItem className="h-full">
               <KpiCard
                 icon={CalendarCheck}
                 label={t('connect.overview.kpis.attendanceRate')}
@@ -115,7 +115,7 @@ export function ConnectOverviewPage() {
                 to="/connect/frequencia"
               />
             </MotionItem>
-            <MotionItem>
+            <MotionItem className="h-full">
               <KpiCard
                 icon={FileText}
                 label={t('connect.overview.kpis.activeContracts')}
@@ -130,29 +130,31 @@ export function ConnectOverviewPage() {
       </StaggerChildren>
 
       <StaggerChildren
-        className="mb-6 grid w-full min-w-0 grid-cols-1 gap-6 lg:grid-cols-3 lg:items-stretch"
+        className="mb-5 grid w-full min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-3"
         delay={0.12}
       >
         <MotionItem className="min-w-0 lg:col-span-2">
           <QuickReportsSection loading={loading} attendance={attendance} teachers={teachers} courses={courses} />
         </MotionItem>
 
-        <MotionItem className="min-w-0 lg:col-span-1 lg:h-full">
-          <ConnectCard className="flex min-h-0 min-w-0 flex-col p-4 sm:p-6 lg:h-full">
+        <MotionItem className="min-w-0 lg:col-span-1">
+          <ConnectCard className="flex min-w-0 flex-col p-4 sm:p-6">
             <h2 className="mb-4 shrink-0 text-lg font-semibold text-hub-navy sm:text-xl">{t('connect.overview.recentActivity')}</h2>
             {loading ? (
-              <ul className="scrollbar-glass-inset min-h-[240px] flex-1 space-y-4 overflow-y-auto pr-1 lg:min-h-0">
-                {Array.from({ length: 4 }).map((_, i) => (
+              <ul className="space-y-4">
+                {Array.from({ length: 3 }).map((_, i) => (
                   <li key={i} className="animate-pulse border-b border-hub-border/50 pb-3">
                     <div className="mb-2 h-4 w-3/4 rounded bg-hub-bg" />
                     <div className="h-3 w-full rounded bg-hub-bg" />
                   </li>
                 ))}
               </ul>
+            ) : (data?.recent_activities.length ?? 0) === 0 ? (
+              <p className="py-4 text-sm text-hub-text-muted">{t('common.noResults', { defaultValue: 'Nenhum registro encontrado.' })}</p>
             ) : (
-              <ul className="scrollbar-glass-inset min-h-[240px] flex-1 space-y-4 overflow-y-auto pr-1 lg:min-h-0">
+              <ul className="scrollbar-glass-inset max-h-[min(28rem,55vh)] space-y-4 overflow-y-auto pr-1">
                 {data?.recent_activities.map((activity) => (
-                  <li key={activity.id} className="border-b border-hub-border/50 pb-3 last:border-0">
+                  <li key={activity.id} className="border-b border-hub-border/50 pb-3 last:border-0 last:pb-0">
                     <p className="text-sm font-medium text-hub-text">{activity.title}</p>
                     <p className="mt-1 text-xs leading-relaxed text-hub-text-muted">{activity.description}</p>
                     <p className="mt-1 text-xs text-hub-text-muted">
@@ -203,7 +205,7 @@ export function ConnectOverviewPage() {
             </div>
           </div>
           {loading ? (
-            <ConnectLoadingSpinner label={t('connect.overview.loading')} className="min-h-[280px]" />
+            <ConnectLoadingSpinner label={t('connect.overview.loading')} className="min-h-[160px]" />
           ) : data ? (
           <ConnectTableScroll>
             <table className="w-full min-w-[640px] text-left text-sm">

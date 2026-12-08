@@ -1,6 +1,6 @@
 import { BarChart3, Headphones, LayoutGrid, Shield } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { FadeIn, StaggerChildren, MotionItem } from '../../motion'
+import { LandingCardCopy, LandingSectionIntro, MotionItem, StaggerChildren } from '../../motion'
 
 export function LandingFeatures() {
   const { t } = useTranslation()
@@ -31,17 +31,12 @@ export function LandingFeatures() {
   return (
     <section id="recursos" className="section-pad bg-white">
       <div className="mx-auto max-w-[1200px]">
-        <FadeIn whenVisible tone="marketing" className="max-w-3xl">
-          <p className="mono text-[11px] uppercase tracking-[0.28em] text-[var(--muted)]">
-            {t('landing.navFeatures')}
-          </p>
-          <h2 className="mt-4 display text-[clamp(2.4rem,6vw,4.5rem)] text-hub-navy">
-            {t('landing.features.title')}
-          </h2>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-[var(--ink-soft)]">
-            {t('landing.features.subtitle')}
-          </p>
-        </FadeIn>
+        <LandingSectionIntro
+          className="max-w-3xl"
+          eyebrow={t('landing.navFeatures')}
+          title={t('landing.features.title')}
+          body={t('landing.features.subtitle')}
+        />
 
         <StaggerChildren
           whenVisible
@@ -55,12 +50,14 @@ export function LandingFeatures() {
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-hub-red/10 text-hub-red transition-[background,box-shadow,transform] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:bg-hub-red/25 group-hover:shadow-[0_0_0_1px_rgba(227,6,19,0.45)]">
                   <Icon className="h-6 w-6" strokeWidth={1.75} />
                 </span>
-                <h3 className="mt-5 display text-2xl text-hub-navy transition-colors duration-[350ms] group-hover:text-white">
-                  {title}
-                </h3>
-                <p className="mt-3 flex-1 text-sm leading-relaxed text-[var(--ink-soft)] transition-colors duration-[350ms] group-hover:text-white/75">
-                  {description}
-                </p>
+                <LandingCardCopy
+                  className="mt-5 flex flex-1 flex-col"
+                  title={title}
+                  body={description}
+                  titleClassName="display text-2xl text-hub-navy transition-colors duration-[350ms] group-hover:text-white"
+                  bodyClassName="mt-3 flex-1 text-sm leading-relaxed text-[var(--ink-soft)] transition-colors duration-[350ms] group-hover:text-white/75"
+                  bodyDelayMs={140}
+                />
               </article>
             </MotionItem>
           ))}

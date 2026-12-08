@@ -77,7 +77,7 @@ export function ConnectLoadingSpinner({
 
   return (
     <div
-      className={`flex min-h-[200px] w-full flex-col items-center justify-center gap-4 py-8 ${className}`}
+      className={`flex min-h-[112px] w-full flex-col items-center justify-center gap-3 py-6 ${className}`}
       role="status"
       aria-live="polite"
       aria-busy="true"

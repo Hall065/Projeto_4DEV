@@ -18,7 +18,9 @@ const COVER_OBJECT: Record<string, string> = {
 type PlatformAppCardProps = {
   slug: string
   name: string
-  description: string
+  description: ReactNode
+  /** Optional animated / custom title node (defaults to `name`). */
+  nameContent?: ReactNode
   cover: string
   /** Button or Link with PLATFORM_APP_CARD_CTA_CLASS */
   cta: ReactNode
@@ -33,11 +35,16 @@ export function PlatformAppCard({
   slug,
   name,
   description,
+  nameContent,
   cover,
   cta,
   className = '',
 }: PlatformAppCardProps) {
   const objectPos = COVER_OBJECT[slug] ?? 'object-center'
+  const titleClass =
+    'display text-[1.35rem] leading-none tracking-tight text-hub-navy sm:text-xl'
+  const bodyClass =
+    'mt-3.5 min-h-[4.25rem] flex-1 text-sm leading-relaxed text-[var(--ink-soft)] sm:mt-4 sm:min-h-[4.75rem] sm:text-[15px]'
 
   return (
     <article
@@ -63,14 +70,14 @@ export function PlatformAppCard({
       <div className="flex min-h-0 flex-1 flex-col px-6 pb-6 pt-5 sm:px-7 sm:pb-7 sm:pt-6">
         <div className="flex items-center gap-3">
           <AppBrandMark slug={slug} name={name} size="md" tone="light" />
-          <h2 className="display text-[1.35rem] leading-none tracking-tight text-hub-navy sm:text-xl">
-            {name}
-          </h2>
+          {nameContent ?? <h2 className={titleClass}>{name}</h2>}
         </div>
 
-        <p className="mt-3.5 min-h-[4.25rem] flex-1 text-sm leading-relaxed text-[var(--ink-soft)] sm:mt-4 sm:min-h-[4.75rem] sm:text-[15px]">
-          {description}
-        </p>
+        {typeof description === 'string' || description == null ? (
+          <p className={bodyClass}>{description}</p>
+        ) : (
+          description
+        )}
 
         <div className="mt-6 sm:mt-7">{cta}</div>
       </div>

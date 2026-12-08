@@ -3,20 +3,19 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import { LandingHeroOrbit } from './LandingHeroOrbit'
+import { TypewriterText } from '../../motion/TypewriterText'
 import { WordRise } from '../../motion/WordRise'
 import { easing } from '../../motion/tokens'
 import { useMotionPreference } from '../../motion/useMotionPreference'
 
 const ease = easing.marketing
 
-/** Portfolio Intro word stagger (0.08) / Hero line gap (~0.12). */
-const WORD_STAGGER = 0.08
-const TITLE_WORD_DURATION = 1
-const LINE_STAGGER = 0.12
+const LETTER_STAGGER = 0.024
+const LETTER_DURATION = 0.38
+const LINE_GAP = 0.08
 
 export function LandingHero() {
   const { t } = useTranslation()
-  // Decorative landing motion: Settings only (Portfolio parity).
   const reduceMotion = useMotionPreference('settings')
   const glowRef = useRef<HTMLDivElement>(null)
 
@@ -41,12 +40,14 @@ export function LandingHero() {
 
   const heroTitle = t('landing.heroTitle')
   const heroHighlight = t('landing.heroHighlight')
-  const heroHeadlineWords =
-    `${heroTitle} ${heroHighlight}`.trim().split(/\s+/).filter(Boolean).length
-  // After SENAI (delay 0.15) + HUB (+0.12) settle overlap — headline starts mid-rise.
-  const headlineDelay = 0.15 + LINE_STAGGER + 0.2
-  const bodyDelay = headlineDelay + Math.max(0, heroHeadlineWords - 1) * WORD_STAGGER + 0.25
-  const ctaDelay = bodyDelay + 0.2
+  const heroHeadline = `${heroTitle} ${heroHighlight}`.trim()
+  const headlineLetters = Array.from(heroHeadline).length
+
+  const senaiDelay = 0.08
+  const hubDelay = senaiDelay + 'SENAI'.length * LETTER_STAGGER + LINE_GAP
+  const headlineDelay = hubDelay + 'HUB'.length * LETTER_STAGGER + 0.1
+  const bodyDelayMs = Math.round((headlineDelay + headlineLetters * 0.012 + 0.12) * 1000)
+  const ctaDelay = bodyDelayMs / 1000 + 0.35
 
   return (
     <section
@@ -60,38 +61,38 @@ export function LandingHero() {
       />
 
       <div className="relative z-10 mx-auto flex w-full max-w-[1400px] flex-1 flex-col">
-        <motion.p
+        <TypewriterText
+          as="p"
+          text={t('landing.platformTag')}
           className="mono text-[11px] uppercase tracking-[0.28em] text-[var(--muted)]"
-          initial={reduceMotion ? false : { y: 40, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.85, ease }}
-        >
-          {t('landing.platformTag')}
-        </motion.p>
+          active
+          charMs={11}
+          delayMs={40}
+        />
 
         <div className="mt-8 flex flex-1 flex-col justify-center lg:mt-4">
           <div className="relative mx-auto w-full max-w-5xl text-center">
-            {/* Orbit stage sized so front chips stay above the copy block */}
             <div className="relative min-h-[min(58vw,460px)] pb-6">
               <LandingHeroOrbit />
 
               <div className="relative z-10 flex flex-col items-center justify-center pt-[min(6vw,2rem)]">
-                {/* Word-rise clip per line — Portfolio Intro technique, Hero timing between lines */}
                 <h1 className="display text-[clamp(3.5rem,14vw,10.5rem)] text-hub-navy">
                   <WordRise
                     text="SENAI"
-                    delay={0.15}
-                    stagger={LINE_STAGGER}
-                    durationSec={TITLE_WORD_DURATION}
+                    unit="letter"
+                    delay={senaiDelay}
+                    stagger={LETTER_STAGGER}
+                    durationSec={LETTER_DURATION}
                     yPercent={110}
                   />
                 </h1>
                 <h1 className="display text-[clamp(3.5rem,14vw,10.5rem)] text-hub-red">
                   <WordRise
                     text="HUB"
-                    delay={0.15 + LINE_STAGGER}
-                    stagger={LINE_STAGGER}
-                    durationSec={TITLE_WORD_DURATION}
+                    unit="letter"
+                    delay={hubDelay}
+                    stagger={LETTER_STAGGER}
+                    durationSec={LETTER_DURATION}
                     yPercent={110}
                   />
                 </h1>
@@ -99,27 +100,28 @@ export function LandingHero() {
             </div>
           </div>
 
-          <p className="relative z-20 mx-auto mt-10 max-w-2xl text-center text-base leading-relaxed text-[var(--ink-soft)] sm:mt-12 sm:text-lg">
+          <p className="relative z-20 mx-auto mt-10 max-w-3xl text-balance text-center text-base leading-relaxed text-[var(--ink-soft)] sm:mt-12 sm:text-lg">
             <WordRise
               segments={[
                 { text: heroTitle },
                 { text: heroHighlight, className: 'font-semibold text-hub-navy' },
               ]}
+              unit="letter"
               delay={headlineDelay}
-              stagger={WORD_STAGGER}
-              durationSec={TITLE_WORD_DURATION}
+              stagger={0.012}
+              durationSec={0.36}
               yPercent={120}
             />
           </p>
 
-          <motion.p
+          <TypewriterText
+            as="p"
+            text={t('landing.heroBody')}
             className="relative z-20 mx-auto mt-4 max-w-xl text-center text-sm leading-relaxed text-[var(--muted)] sm:text-base"
-            initial={reduceMotion ? false : { y: 28, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ duration: 0.8, ease, delay: bodyDelay }}
-          >
-            {t('landing.heroBody')}
-          </motion.p>
+            active
+            charMs={9}
+            delayMs={bodyDelayMs}
+          />
 
           <motion.div
             className="relative z-20 mt-8 flex flex-col items-center justify-center gap-3 sm:mt-10 sm:flex-row sm:gap-4"

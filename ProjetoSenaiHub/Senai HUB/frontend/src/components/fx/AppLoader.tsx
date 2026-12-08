@@ -40,9 +40,14 @@ export function AppLoader({
   const reduceMotion = useMotionPreference()
   const doneRef = useRef(false)
   const rafRef = useRef(0)
+  const onDoneRef = useRef(onDone)
+  const waitForRef = useRef(waitFor)
+  onDoneRef.current = onDone
+  waitForRef.current = waitFor
 
   useEffect(() => {
     let cancelled = false
+    doneRef.current = false
     const start = performance.now()
 
     const finish = async () => {
@@ -53,11 +58,13 @@ export function AppLoader({
       // Wipe must stay readable even under reduced motion
       const exitMs = reduceMotion ? (overlay ? 280 : 120) : overlay ? 950 : 220
       await new Promise((r) => setTimeout(r, exitMs))
-      if (!cancelled) onDone?.()
+      if (!cancelled) onDoneRef.current?.()
     }
 
     const run = async () => {
-      const waitPromise = waitFor ? waitFor().catch(() => undefined) : Promise.resolve()
+      const waitPromise = waitForRef.current
+        ? waitForRef.current().catch(() => undefined)
+        : Promise.resolve()
 
       // Reduced motion: shorter but still perceptible (no flash)
       const duration = reduceMotion
@@ -94,7 +101,7 @@ export function AppLoader({
       cancelled = true
       cancelAnimationFrame(rafRef.current)
     }
-  }, [minDurationMs, onDone, overlay, reduceMotion, waitFor, compact])
+  }, [minDurationMs, overlay, reduceMotion, compact])
 
   const shell = (
     <motion.div

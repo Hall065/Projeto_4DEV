@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { audienceAdmin, audienceStudent, audienceTeacher } from '../../assets/landing'
-import { FadeIn, StaggerChildren, MotionItem } from '../../motion'
+import { LandingCardCopy, LandingSectionIntro, MotionItem, StaggerChildren } from '../../motion'
 
 export function LandingAudience() {
   const { t } = useTranslation()
@@ -26,17 +26,12 @@ export function LandingAudience() {
   return (
     <section id="para-quem" className="section-pad bg-[var(--bg)]">
       <div className="mx-auto max-w-[1200px]">
-        <FadeIn whenVisible tone="marketing" className="max-w-3xl">
-          <p className="mono text-[11px] uppercase tracking-[0.28em] text-[var(--muted)]">
-            {t('landing.navAudience')}
-          </p>
-          <h2 className="mt-4 display text-[clamp(2.4rem,6vw,4.5rem)] text-hub-navy">
-            {t('landing.audience.title')}
-          </h2>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-[var(--ink-soft)]">
-            {t('landing.audience.subtitle')}
-          </p>
-        </FadeIn>
+        <LandingSectionIntro
+          className="max-w-3xl"
+          eyebrow={t('landing.navAudience')}
+          title={t('landing.audience.title')}
+          body={t('landing.audience.subtitle')}
+        />
 
         <StaggerChildren whenVisible tone="marketing" className="mt-14 grid gap-6 md:grid-cols-3" stagger={0.12}>
           {audiences.map((item) => (
@@ -49,11 +44,14 @@ export function LandingAudience() {
                     className="h-[92%] w-auto max-w-full object-contain object-bottom transition-transform duration-500 group-hover:scale-[1.03] sm:h-[95%]"
                   />
                 </div>
-                <div className="flex flex-1 flex-col p-6">
-                  <h3 className="display text-2xl text-hub-navy">{item.title}</h3>
-                  <p className="mt-3 flex-1 text-sm leading-relaxed text-[var(--ink-soft)]">
-                    {item.description}
-                  </p>
+                <LandingCardCopy
+                  className="flex flex-1 flex-col p-6"
+                  title={item.title}
+                  body={item.description}
+                  titleClassName="display text-2xl text-hub-navy"
+                  bodyClassName="mt-3 flex-1 text-sm leading-relaxed text-[var(--ink-soft)]"
+                  bodyDelayMs={150}
+                >
                   <a
                     href="#recursos"
                     data-cursor
@@ -61,7 +59,7 @@ export function LandingAudience() {
                   >
                     {t('landing.audience.learnMore')}
                   </a>
-                </div>
+                </LandingCardCopy>
               </article>
             </MotionItem>
           ))}

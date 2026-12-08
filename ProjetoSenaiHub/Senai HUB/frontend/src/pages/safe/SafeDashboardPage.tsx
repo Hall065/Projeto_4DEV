@@ -55,31 +55,31 @@ export function SafeDashboardPage() {
 
       {view === 'aqv' && data?.view === 'aqv' && (
         <>
-          <StaggerChildren className="mb-6 grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" delay={0.06}>
+          <StaggerChildren className="mb-5 grid w-full min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-3" delay={0.06}>
             {loading ? (
               Array.from({ length: 6 }).map((_, i) => (
-                <MotionItem key={i}>
-                  <KpiCardSkeleton />
+                <MotionItem key={i} className="h-full">
+                  <KpiCardSkeleton withSparkline={false} />
                 </MotionItem>
               ))
             ) : (
               <>
-                <MotionItem>
+                <MotionItem className="h-full">
                   <KpiCard icon={ClipboardList} label={t('safe.dashboard.kpis.requestsToday')} value={data.kpis.requests_today} variant="blue" to="/safe/autorizacoes" />
                 </MotionItem>
-                <MotionItem>
+                <MotionItem className="h-full">
                   <KpiCard icon={UserCheck} label={t('safe.dashboard.kpis.pendingTeacher')} value={data.kpis.pending_teacher} variant="coral" to="/safe/aprovacoes" />
                 </MotionItem>
-                <MotionItem>
+                <MotionItem className="h-full">
                   <KpiCard icon={CheckCircle2} label={t('safe.dashboard.kpis.approvedToday')} value={data.kpis.approved_today} variant="green" to="/safe/autorizacoes" />
                 </MotionItem>
-                <MotionItem>
+                <MotionItem className="h-full">
                   <KpiCard icon={DoorOpen} label={t('safe.dashboard.kpis.awaitingPortaria')} value={data.kpis.awaiting_portaria} variant="violet" to="/safe/portaria" />
                 </MotionItem>
-                <MotionItem>
+                <MotionItem className="h-full">
                   <KpiCard icon={ShieldAlert} label={t('safe.dashboard.kpis.finalizedToday')} value={data.kpis.finalized_today} variant="senai" to="/safe/autorizacoes" />
                 </MotionItem>
-                <MotionItem>
+                <MotionItem className="h-full">
                   <KpiCard icon={XCircle} label={t('safe.dashboard.kpis.denied')} value={data.kpis.denied} variant="amber" to="/safe/autorizacoes" />
                 </MotionItem>
               </>
@@ -97,9 +97,9 @@ export function SafeDashboardPage() {
                 </HoverLift>
               </div>
               {loading ? (
-                <ConnectLoadingSpinner label={t('safe.dashboard.loadingAuthorizations')} />
+                <ConnectLoadingSpinner label={t('safe.dashboard.loadingAuthorizations')} className="min-h-[120px]" />
               ) : data.recent_authorizations.length === 0 ? (
-                <p className="px-4 py-10 text-center text-sm text-hub-text-muted sm:px-6">{t('safe.dashboard.noAuthorizations')}</p>
+                <p className="px-4 py-6 text-center text-sm text-hub-text-muted sm:px-6">{t('safe.dashboard.noAuthorizations')}</p>
               ) : (
                 <ConnectTableScroll>
                   <table className="w-full min-w-[640px] text-sm">
@@ -139,19 +139,19 @@ export function SafeDashboardPage() {
 
       {view === 'professor' && data?.view === 'professor' && (
         <>
-          <StaggerChildren className="mb-6 grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2" delay={0.06}>
+          <StaggerChildren className="mb-5 grid w-full min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-2" delay={0.06}>
             {loading ? (
               Array.from({ length: 2 }).map((_, i) => (
-                <MotionItem key={i}>
-                  <KpiCardSkeleton />
+                <MotionItem key={i} className="h-full">
+                  <KpiCardSkeleton withSparkline={false} />
                 </MotionItem>
               ))
             ) : (
               <>
-                <MotionItem>
+                <MotionItem className="h-full">
                   <KpiCard icon={ClipboardList} label={t('safe.dashboard.kpis.pendingApproval')} value={data.kpis.pending} variant="coral" to="/safe/aprovacoes" />
                 </MotionItem>
-                <MotionItem>
+                <MotionItem className="h-full">
                   <KpiCard icon={CheckCircle2} label={t('safe.dashboard.kpis.approvedByMe')} value={data.kpis.approved_by_me} variant="green" to="/safe/aprovacoes" />
                 </MotionItem>
               </>
@@ -163,9 +163,9 @@ export function SafeDashboardPage() {
                 <h2 className="text-lg font-semibold text-hub-navy">{t('safe.dashboard.approvalQueue')}</h2>
               </div>
               {loading ? (
-                <ConnectLoadingSpinner />
+                <ConnectLoadingSpinner className="min-h-[120px]" />
               ) : data.authorizations.length === 0 ? (
-                <p className="px-4 py-10 text-center text-sm text-hub-text-muted sm:px-6">{t('safe.dashboard.noPending')}</p>
+                <p className="px-4 py-6 text-center text-sm text-hub-text-muted sm:px-6">{t('safe.dashboard.noPending')}</p>
               ) : (
                 <ConnectTableScroll>
                   <table className="w-full min-w-[600px] text-sm">
@@ -201,19 +201,19 @@ export function SafeDashboardPage() {
 
       {view === 'portaria' && data?.view === 'portaria' && (
         <>
-          <StaggerChildren className="mb-6 grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2" delay={0.06}>
+          <StaggerChildren className="mb-5 grid w-full min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-2" delay={0.06}>
             {loading ? (
               Array.from({ length: 2 }).map((_, i) => (
-                <MotionItem key={i}>
-                  <KpiCardSkeleton />
+                <MotionItem key={i} className="h-full">
+                  <KpiCardSkeleton withSparkline={false} />
                 </MotionItem>
               ))
             ) : (
               <>
-                <MotionItem>
+                <MotionItem className="h-full">
                   <KpiCard icon={DoorOpen} label={t('safe.dashboard.kpis.awaitingConfirmation')} value={data.kpis.awaiting_confirmation} variant="violet" to="/safe/portaria" />
                 </MotionItem>
-                <MotionItem>
+                <MotionItem className="h-full">
                   <KpiCard icon={CheckCircle2} label={t('safe.dashboard.kpis.finalizedToday')} value={data.kpis.finalized_today} variant="green" to="/safe/portaria" />
                 </MotionItem>
               </>
@@ -225,9 +225,9 @@ export function SafeDashboardPage() {
                 <h2 className="text-lg font-semibold text-hub-navy">{t('safe.dashboard.portariaQueue')}</h2>
               </div>
               {loading ? (
-                <ConnectLoadingSpinner />
+                <ConnectLoadingSpinner className="min-h-[120px]" />
               ) : data.authorizations.length === 0 ? (
-                <p className="px-4 py-10 text-center text-sm text-hub-text-muted sm:px-6">{t('safe.dashboard.noPortaria')}</p>
+                <p className="px-4 py-6 text-center text-sm text-hub-text-muted sm:px-6">{t('safe.dashboard.noPortaria')}</p>
               ) : (
                 <ConnectTableScroll>
                   <table className="w-full min-w-[600px] text-sm">

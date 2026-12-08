@@ -99,6 +99,7 @@ export function KpiCard({
 }) {
   const { t } = useTranslation()
   const styles = VARIANT_STYLES[variant]
+  const showSparkline = sparkline.length >= 2
 
   const iconEl = (
     <span
@@ -110,7 +111,9 @@ export function KpiCard({
 
   return (
     <article
-      className={`relative flex min-h-[148px] flex-col overflow-hidden rounded-xl p-4 shadow-[0_8px_28px_rgba(2,26,58,0.14)] sm:min-h-[152px] sm:p-5 ${styles.fill}`}
+      className={`relative flex h-full flex-col overflow-hidden rounded-xl p-4 shadow-[0_8px_28px_rgba(2,26,58,0.14)] sm:p-5 ${
+        showSparkline ? 'min-h-[148px] sm:min-h-[152px]' : ''
+      } ${styles.fill}`}
     >
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/[0.06] via-transparent to-white/[0.08]" aria-hidden />
 
@@ -133,16 +136,22 @@ export function KpiCard({
           iconEl
         )}
       </div>
-      <div className="relative z-[1] mt-auto pt-3">
-        <ConnectKpiSparkline data={sparkline} color={styles.sparkline} className="h-[52px] opacity-95" />
-      </div>
+      {showSparkline ? (
+        <div className="relative z-[1] mt-auto pt-3">
+          <ConnectKpiSparkline data={sparkline} color={styles.sparkline} className="h-[52px] opacity-95" />
+        </div>
+      ) : null}
     </article>
   )
 }
 
-export function KpiCardSkeleton() {
+export function KpiCardSkeleton({ withSparkline = true }: { withSparkline?: boolean } = {}) {
   return (
-    <div className="relative min-h-[148px] animate-pulse overflow-hidden rounded-xl bg-gradient-to-br from-[#6b8499] via-[#7a90a4] to-[#8da0b2] p-4 shadow-[0_8px_28px_rgba(2,26,58,0.12)] sm:min-h-[152px] sm:p-5">
+    <div
+      className={`relative h-full animate-pulse overflow-hidden rounded-xl bg-gradient-to-br from-[#6b8499] via-[#7a90a4] to-[#8da0b2] p-4 shadow-[0_8px_28px_rgba(2,26,58,0.12)] sm:p-5 ${
+        withSparkline ? 'min-h-[148px] sm:min-h-[152px]' : ''
+      }`}
+    >
       <div className="flex justify-between">
         <div className="space-y-2">
           <div className="h-8 w-20 rounded bg-white/25" />
@@ -150,11 +159,13 @@ export function KpiCardSkeleton() {
         </div>
         <div className="h-11 w-11 rounded-xl bg-white/20" />
       </div>
-      <div className="mt-auto flex h-[52px] items-end gap-1 pt-3">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="flex-1 rounded-t bg-white/20" style={{ height: `${30 + (i % 4) * 12}%` }} />
-        ))}
-      </div>
+      {withSparkline ? (
+        <div className="mt-auto flex h-[52px] items-end gap-1 pt-3">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="flex-1 rounded-t bg-white/20" style={{ height: `${30 + (i % 4) * 12}%` }} />
+          ))}
+        </div>
+      ) : null}
     </div>
   )
 }

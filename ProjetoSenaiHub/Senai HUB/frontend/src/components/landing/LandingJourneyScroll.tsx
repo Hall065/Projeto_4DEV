@@ -111,9 +111,9 @@ function brandFor(slug: SidebarAppSlug) {
 
 /**
  * Soft enter/exit holds as shares of the *pinned scrub*.
- * Slightly longer than the snappy 0.24/0.16 so seams breathe with the slower pin.
+ * Intro short so the first module covers the graduates frame earlier.
  */
-const INTRO_HOLD_RATIO = 0.26
+const INTRO_HOLD_RATIO = 0.12
 const OUTRO_HOLD_RATIO = 0.18
 /** Previous intro-only hold baked into the old pin-end formula. */
 const PREV_INTRO_HOLD_RATIO = 0.28
@@ -197,7 +197,7 @@ export function LandingJourneyScroll({ onOverJourneyChange }: LandingJourneyScro
           },
         })
 
-        // Soft enter: hold full-bleed intro (~26% of pin), mirrored on reverse scrub.
+        // Soft enter: brief hold on full-bleed intro, then pan covers graduates sooner.
         tl.to({}, { duration: INTRO_HOLD_RATIO })
 
         const panTween = gsap.to(track, {
@@ -210,17 +210,35 @@ export function LandingJourneyScroll({ onOverJourneyChange }: LandingJourneyScro
         // Soft exit into Themes: outro hold (~18%); reverse = soft re-enter from below.
         tl.to({}, { duration: OUTRO_HOLD_RATIO })
 
-        panels.forEach((panel) => {
-          gsap.from(panel.querySelectorAll('.journey-reveal'), {
-            y: 40,
+        // Intro copy: fire on vertical approach (before pin), not tied to horizontal pan.
+        const introPanel = panels[0]
+        if (introPanel) {
+          gsap.from(introPanel.querySelectorAll('.journey-reveal'), {
+            y: 28,
             opacity: 0,
-            stagger: 0.06,
-            duration: 0.75,
+            stagger: 0.03,
+            duration: 0.42,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top 78%',
+              toggleActions: 'play none none reverse',
+            },
+          })
+        }
+
+        // Module + outro panels: reveal as each slides in (earlier threshold).
+        panels.slice(1).forEach((panel) => {
+          gsap.from(panel.querySelectorAll('.journey-reveal'), {
+            y: 32,
+            opacity: 0,
+            stagger: 0.04,
+            duration: 0.5,
             ease: 'power3.out',
             scrollTrigger: {
               trigger: panel,
               containerAnimation: panTween,
-              start: 'left 72%',
+              start: 'left 92%',
               toggleActions: 'play none none reverse',
             },
           })
@@ -352,7 +370,7 @@ export function LandingJourneyScroll({ onOverJourneyChange }: LandingJourneyScro
           return (
             <article
               key={panel.id}
-              className="journey-panel relative flex h-[100svh] min-h-[640px] w-screen max-w-[100vw] shrink-0 overflow-hidden min-[900px]:w-[min(100vw,1280px)] min-[900px]:max-w-none"
+              className="journey-panel relative flex h-[100svh] min-h-[640px] w-screen max-w-[100vw] shrink-0 overflow-hidden min-[900px]:w-[min(100vw,1766px)] min-[900px]:max-w-none"
               style={{ background: panel.accentSoft }}
             >
               {/* Full-bleed media plane */}
@@ -382,7 +400,7 @@ export function LandingJourneyScroll({ onOverJourneyChange }: LandingJourneyScro
                 style={{ background: panel.accent }}
               />
 
-              <div className="relative z-10 mx-auto grid h-full w-full max-w-[1280px] grid-rows-[auto_1fr] gap-5 px-5 pb-20 pt-24 sm:px-10 sm:pb-20 sm:pt-24 lg:grid-cols-[1.15fr_0.85fr] lg:grid-rows-1 lg:items-stretch lg:gap-8 lg:px-14 lg:pb-24 lg:pt-28">
+              <div className="relative z-10 mx-auto grid h-full w-full max-w-[1766px] grid-rows-[auto_1fr] gap-5 px-5 pb-20 pt-24 sm:px-10 sm:pb-20 sm:pt-24 lg:grid-cols-[1.15fr_0.85fr] lg:grid-rows-1 lg:items-stretch lg:gap-8 lg:px-14 lg:pb-24 lg:pt-28">
                 {/* Media card */}
                 <div className="journey-reveal flex min-h-0 flex-col gap-3">
                   <div className="relative min-h-[240px] flex-1 overflow-hidden rounded-[1.5rem] shadow-[0_24px_60px_rgba(0,0,0,0.35)] ring-1 ring-white/15 sm:min-h-[280px]">
@@ -522,7 +540,7 @@ export function LandingJourneyScroll({ onOverJourneyChange }: LandingJourneyScro
         })}
 
         {/* ── Outro ── */}
-        <article className="journey-panel relative flex h-[100svh] min-h-[640px] w-screen max-w-[100vw] shrink-0 flex-col justify-center overflow-hidden bg-hub-navy min-[900px]:w-[min(88vw,960px)] min-[900px]:max-w-none">
+        <article className="journey-panel relative flex h-[100svh] min-h-[640px] w-screen max-w-[100vw] shrink-0 flex-col justify-center overflow-hidden bg-hub-navy min-[900px]:w-[min(100vw,1325px)] min-[900px]:max-w-none">
           <div
             className="pointer-events-none absolute inset-0 opacity-50"
             style={{

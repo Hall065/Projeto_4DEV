@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ctaBanner } from '../../assets/landing'
-import { FadeIn, HoverLift } from '../../motion'
+import { FadeIn, HoverLift, LandingSectionIntro } from '../../motion'
 
 export function LandingCta() {
   const { t } = useTranslation()
@@ -17,17 +17,15 @@ export function LandingCta() {
       </div>
 
       <div className="relative mx-auto max-w-[1100px]">
-        <FadeIn whenVisible tone="marketing" className="text-center">
-          <p className="mono text-[11px] uppercase tracking-[0.28em] text-hub-red/80">
-            {t('landing.cta.eyebrow')}
-          </p>
-          <h2 className="mx-auto mt-5 max-w-4xl display text-[clamp(2.6rem,7vw,5.5rem)] text-balance">
-            {t('landing.cta.title')}
-          </h2>
-          <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-white/65 sm:text-lg">
-            {t('landing.cta.body')}
-          </p>
-        </FadeIn>
+        <LandingSectionIntro
+          className="text-center"
+          eyebrow={t('landing.cta.eyebrow')}
+          title={t('landing.cta.title')}
+          body={t('landing.cta.body')}
+          eyebrowClassName="mono text-[11px] uppercase tracking-[0.28em] text-hub-red/80"
+          titleClassName="mx-auto mt-5 max-w-4xl display text-[clamp(2.6rem,7vw,5.5rem)] text-balance text-white"
+          bodyClassName="mx-auto mt-6 max-w-xl text-base leading-relaxed text-white/65 sm:text-lg"
+        />
 
         <FadeIn whenVisible tone="marketing" delay={0.12} className="mt-12">
           <div

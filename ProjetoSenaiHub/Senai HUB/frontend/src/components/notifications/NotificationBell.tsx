@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Bell, CheckCheck, ExternalLink, Trash2, X } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAppearance } from '../../contexts/AppearanceContext'
 import { useNotifications } from '../../contexts/NotificationContext'
+import { useAnchoredPortalStyle } from '../../hooks/useAnchoredPortalStyle'
 import { intlLocale, normalizeLocale } from '../../i18n'
 import type { HubNotification, NotificationModule } from '../../types/notification'
 import { resolveNotificationText } from '../../utils/notificationI18n'
@@ -140,6 +142,7 @@ function NotificationItem({
 export function NotificationBell({ variant = 'hub' }: { variant?: NotificationBellVariant }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
+  const rootRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const { wallpaperTone } = useAppearance()
   const resolvedVariant = resolveBellVariant(variant, wallpaperTone)
@@ -154,16 +157,24 @@ export function NotificationBell({ variant = 'hub' }: { variant?: NotificationBe
     remove,
   } = useNotifications()
   const styles = variantClasses(resolvedVariant)
+  const panelStyle = useAnchoredPortalStyle(isOpen, rootRef)
 
   useEffect(() => {
     if (!isOpen) return
     const onClickOutside = (event: MouseEvent) => {
-      if (panelRef.current && !panelRef.current.contains(event.target as Node)) {
-        setOpen(false)
-      }
+      const target = event.target as Node
+      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
     }
     document.addEventListener('mousedown', onClickOutside)
-    return () => document.removeEventListener('mousedown', onClickOutside)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onClickOutside)
+      document.removeEventListener('keydown', onKeyDown)
+    }
   }, [isOpen, setOpen])
 
   const handleOpen = async (item: HubNotification) => {
@@ -176,8 +187,82 @@ export function NotificationBell({ variant = 'hub' }: { variant?: NotificationBe
     }
   }
 
+  const panel =
+    isOpen && panelStyle
+      ? createPortal(
+          <div
+            ref={panelRef}
+            style={panelStyle}
+            className={`w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden ${styles.panel}`}
+          >
+            <div className={`flex items-center justify-between border-b px-4 py-3 ${styles.border}`}>
+              <div>
+                <p className={`text-sm font-semibold ${styles.title}`}>{t('notifications.title')}</p>
+                <p className={`text-xs ${styles.muted}`}>
+                  {unreadCount > 0
+                    ? t('notifications.unreadCount', { count: unreadCount })
+                    : t('notifications.allCaughtUp')}
+                </p>
+              </div>
+              <div className="flex items-center gap-1">
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    className={`rounded-lg px-2 py-1 text-xs font-medium ${styles.muted} hover:bg-hub-bg`}
+                    onClick={() => void markAllRead()}
+                  >
+                    {t('notifications.markAll')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`rounded-lg p-1 ${styles.muted} hover:bg-hub-bg`}
+                  aria-label={t('common.close')}
+                  onClick={() => setOpen(false)}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="max-h-[min(24rem,60vh)] overflow-y-auto">
+              {isLoading && (
+                <p className={`px-4 py-8 text-center text-sm ${styles.muted}`}>{t('notifications.loading')}</p>
+              )}
+              {!isLoading && notifications.length === 0 && (
+                <p className={`px-4 py-8 text-center text-sm ${styles.muted}`}>{t('notifications.empty')}</p>
+              )}
+              {!isLoading &&
+                notifications.map((item) => (
+                  <NotificationItem
+                    key={item.id}
+                    item={item}
+                    variant={resolvedVariant}
+                    onOpen={(n) => void handleOpen(n)}
+                    onMarkRead={(id) => void markRead(id)}
+                    onRemove={(id) => void remove(id)}
+                    language={i18n.language}
+                  />
+                ))}
+            </div>
+
+            <div className={`border-t px-4 py-2.5 ${styles.border}`}>
+              <Link
+                to="/configuracoes"
+                className={`inline-flex items-center gap-1.5 text-xs font-medium ${styles.muted} hover:underline`}
+                onClick={() => setOpen(false)}
+              >
+                {t('notifications.preferencesLink')}
+                <ExternalLink className="h-3 w-3" />
+              </Link>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null
+
   return (
-    <div className="relative z-50" ref={panelRef}>
+    <div className="relative" ref={rootRef}>
       <button
         type="button"
         className={`relative ${styles.button}`}
@@ -192,74 +277,7 @@ export function NotificationBell({ variant = 'hub' }: { variant?: NotificationBe
           </span>
         )}
       </button>
-
-      {isOpen && (
-        <div
-          className={`absolute right-0 top-full z-[70] mt-2 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden ${styles.panel}`}
-        >
-          <div className={`flex items-center justify-between border-b px-4 py-3 ${styles.border}`}>
-            <div>
-              <p className={`text-sm font-semibold ${styles.title}`}>{t('notifications.title')}</p>
-              <p className={`text-xs ${styles.muted}`}>
-                {unreadCount > 0 ? t('notifications.unreadCount', { count: unreadCount }) : t('notifications.allCaughtUp')}
-              </p>
-            </div>
-            <div className="flex items-center gap-1">
-              {unreadCount > 0 && (
-                <button
-                  type="button"
-                  className={`rounded-lg px-2 py-1 text-xs font-medium ${styles.muted} hover:bg-hub-bg`}
-                  onClick={() => void markAllRead()}
-                >
-                  {t('notifications.markAll')}
-                </button>
-              )}
-              <button
-                type="button"
-                className={`rounded-lg p-1 ${styles.muted} hover:bg-hub-bg`}
-                aria-label={t('common.close')}
-                onClick={() => setOpen(false)}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="max-h-[min(24rem,60vh)] overflow-y-auto">
-            {isLoading && (
-              <p className={`px-4 py-8 text-center text-sm ${styles.muted}`}>{t('notifications.loading')}</p>
-            )}
-            {!isLoading && notifications.length === 0 && (
-              <p className={`px-4 py-8 text-center text-sm ${styles.muted}`}>
-                {t('notifications.empty')}
-              </p>
-            )}
-            {!isLoading &&
-              notifications.map((item) => (
-                <NotificationItem
-                  key={item.id}
-                  item={item}
-                  variant={resolvedVariant}
-                  onOpen={(n) => void handleOpen(n)}
-                  onMarkRead={(id) => void markRead(id)}
-                  onRemove={(id) => void remove(id)}
-                  language={i18n.language}
-                />
-              ))}
-          </div>
-
-          <div className={`border-t px-4 py-2.5 ${styles.border}`}>
-            <Link
-              to="/configuracoes"
-              className={`inline-flex items-center gap-1.5 text-xs font-medium ${styles.muted} hover:underline`}
-              onClick={() => setOpen(false)}
-            >
-              {t('notifications.preferencesLink')}
-              <ExternalLink className="h-3 w-3" />
-            </Link>
-          </div>
-        </div>
-      )}
+      {panel}
     </div>
   )
 }

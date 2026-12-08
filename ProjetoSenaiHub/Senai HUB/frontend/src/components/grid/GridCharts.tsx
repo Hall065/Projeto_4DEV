@@ -42,11 +42,11 @@ function ChartPanel({
 }) {
   return (
     <section className="chart-panel flex min-w-0 w-full flex-col overflow-visible rounded-2xl border border-hub-border/50 p-4 sm:p-5">
-      <header className="mb-4 shrink-0 border-b border-hub-border/30 pb-3">
+      <header className="mb-3 shrink-0 border-b border-hub-border/30 pb-3">
         <h3 className="text-base font-semibold text-hub-navy sm:text-lg">{title}</h3>
         <p className="mt-0.5 text-xs text-hub-text-muted sm:text-sm">{subtitle}</p>
       </header>
-      <div className="min-h-[180px] min-w-0 w-full flex-1">{children}</div>
+      <div className="min-w-0 w-full">{children}</div>
     </section>
   )
 }
@@ -336,7 +336,7 @@ export function GridQuickReportsSection({
   const priorityTotal = breakdownTotalCount(priorityBreakdown)
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-6 sm:gap-8">
+    <div className="flex w-full min-w-0 flex-col gap-5 sm:gap-6">
       <ChartPanel title={t('gridComponents.charts.statusTitle')} subtitle={t('gridComponents.charts.statusSubtitle')}>
         <GridDistributionDonut
           items={maintenanceBreakdown}

@@ -262,11 +262,11 @@ function ChartPanel({
 }) {
   return (
     <section className="chart-panel flex min-w-0 w-full flex-col rounded-2xl border border-hub-border/50 p-4 sm:p-5">
-      <header className="mb-4 shrink-0 border-b border-hub-border/30 pb-3">
+      <header className="mb-3 shrink-0 border-b border-hub-border/30 pb-3">
         <h3 className="text-base font-semibold text-hub-navy sm:text-lg">{title}</h3>
         <p className="mt-0.5 text-xs text-hub-text-muted sm:text-sm">{subtitle}</p>
       </header>
-      <div className="min-h-[180px] min-w-0 w-full flex-1">{children}</div>
+      <div className="min-w-0 w-full">{children}</div>
     </section>
   )
 }
@@ -836,11 +836,11 @@ export function QuickReportsSection({
 }) {
   const { t } = useTranslation()
   return (
-    <ConnectCard className="min-w-0 p-4 sm:p-6 lg:col-span-2 lg:p-8">
-      <h2 className="mb-6 text-lg font-semibold text-hub-navy sm:mb-8 sm:text-xl">
+    <ConnectCard className="min-w-0 p-4 sm:p-6 lg:col-span-2 lg:p-7">
+      <h2 className="mb-5 text-lg font-semibold text-hub-navy sm:mb-6 sm:text-xl">
         {t('connectComponents.charts.quickReports')}
       </h2>
-      <div className="flex w-full min-w-0 flex-col gap-6 sm:gap-8">
+      <div className="flex w-full min-w-0 flex-col gap-5 sm:gap-6">
         <ChartPanel
           title={t('connectComponents.charts.attendanceTitle')}
           subtitle={t('connectComponents.charts.attendanceSubtitle')}
