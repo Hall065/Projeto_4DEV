@@ -2,7 +2,9 @@
 
 namespace App\Services\Auth;
 
+use App\Mail\HubResetPasswordMail;
 use App\Models\User;
+use App\Services\Media\HubMediaUploadService;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -12,10 +14,13 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use App\Mail\HubResetPasswordMail;
 
 class AuthService
 {
+    public function __construct(
+        private readonly HubMediaUploadService $media,
+    ) {}
+
     /**
      * @return array{user: User, token: string}
      */
@@ -54,9 +59,21 @@ class AuthService
     {
         $this->deleteStoredAvatar($user);
 
-        $path = $file->store('avatars/'.$user->id, 'public');
+        // purpose=perfil exige targetId === owner (auth.uid / hub.usuarios.id)
+        $ownerId = app(\App\Services\Media\HubArquivosRepository::class)->resolveEnviadoPor($user);
+        $uploaded = $this->media->uploadFile(
+            $file,
+            HubMediaUploadService::PURPOSE_PERFIL,
+            'usuario',
+            $user->id,
+            $user,
+            $ownerId,
+        );
 
-        $user->update(['avatar_url' => '/storage/'.$path]);
+        $user->update([
+            'avatar_url' => $uploaded['url_segura'],
+            'foto_arquivo_id' => $uploaded['arquivo_id'],
+        ]);
 
         return $user->fresh();
     }
@@ -64,16 +81,23 @@ class AuthService
     public function removeAvatar(User $user): User
     {
         $this->deleteStoredAvatar($user);
-        $user->update(['avatar_url' => null]);
+        $user->update([
+            'avatar_url' => null,
+            'foto_arquivo_id' => null,
+        ]);
 
         return $user->fresh();
     }
 
     private function deleteStoredAvatar(User $user): void
     {
+        if (filled($user->foto_arquivo_id)) {
+            $this->media->deleteArquivo((string) $user->foto_arquivo_id);
+        }
+
         $avatarUrl = $user->avatar_url;
 
-        if (! filled($avatarUrl)) {
+        if (! filled($avatarUrl) || str_contains((string) $avatarUrl, 'res.cloudinary.com/')) {
             return;
         }
 

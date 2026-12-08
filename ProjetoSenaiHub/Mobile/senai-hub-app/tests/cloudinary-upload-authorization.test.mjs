@@ -43,16 +43,52 @@ test('recusa perfil inativo antes de assinar', () => {
   });
 });
 
-test('recusa arquivo vazio, acima de 8 MB, MIME proibido e resource type nao-imagem', () => {
+test('recusa arquivo vazio, acima de 8 MB, MIME proibido e resource type invalido', () => {
   for (const overrides of [
     { bytes: 0 },
     { bytes: MAX_UPLOAD_BYTES + 1 },
     { mimeType: 'image/svg+xml' },
-    { mimeType: 'application/pdf' },
+    { mimeType: 'application/pdf' }, // PDF so e valido como resourceType=raw
     { resourceType: 'video' },
   ]) {
     assert.deepEqual(decision(overrides), { allowed: false, reason: 'invalid_file' });
   }
+});
+
+test('permite PDF raw para Hub (contratos) com papel autorizado', () => {
+  assert.equal(
+    decision({
+      purpose: 'contrato',
+      callerRole: 'secretaria',
+      targetId,
+      resourceType: 'raw',
+      mimeType: 'application/pdf',
+    }).allowed,
+    true
+  );
+});
+
+test('assinatura de imagem inclui allowed_formats; raw nao inclui', () => {
+  const imageParams = buildSignedUploadParams({
+    callerId,
+    purpose: 'chamado',
+    targetId,
+    timestamp: 1_700_000_000,
+    nonce: 'nonce-img',
+    uploadPreset: 'senai_hub_signed',
+    resourceType: 'image',
+  });
+  const rawParams = buildSignedUploadParams({
+    callerId,
+    purpose: 'contrato',
+    targetId,
+    timestamp: 1_700_000_000,
+    nonce: 'nonce-raw',
+    uploadPreset: 'senai_hub_signed',
+    resourceType: 'raw',
+  });
+  assert.ok(imageParams.allowed_formats);
+  assert.equal(rawParams.allowed_formats, undefined);
 });
 
 test('recusa papel sem permissao para a area solicitada', () => {

@@ -20,6 +20,8 @@ class GridInventoryItemResource extends JsonResource
             'category' => $this->category ?? '',
             'sku' => $this->sku,
             'image_url' => $images->publicImageUrl($this->image_url),
+            'foto_arquivo_id' => $this->foto_arquivo_id,
+            'image_public_id' => $this->image_public_id,
             'purchased_at' => $this->purchased_at?->toDateString(),
             'qty_available' => $this->qty_available,
             'qty_reserved' => $this->qty_reserved ?? 0,

@@ -49,8 +49,8 @@
     ] },
     { "name": "calculate-salary", "classification": "future-unused", "deploy": false },
     { "name": "cloudinary-sign-upload", "classification": "required-active-update-pending", "deploy": true, "files": [
-      { "path": "supabase/functions/cloudinary-sign-upload/index.ts", "sha256": "47ed7b9cba79418f0406a543e664f8177ce8737991dd84ffe6e255e4e5a2ef61" },
-      { "path": "supabase/functions/cloudinary-sign-upload/authorization.ts", "sha256": "cf597a8aa83c3fefd9a34a695b709daf5fe40f018af7b716bd5d0edffaf63c39" }
+      { "path": "supabase/functions/cloudinary-sign-upload/index.ts", "sha256": "b99c24e9e54f4f5890e65fedea013428b53b8a5854091f223fe5b2e605aa338d" },
+      { "path": "supabase/functions/cloudinary-sign-upload/authorization.ts", "sha256": "38b355ca6eef2649685236c37c3544ae5b28c5ce20ed80bfcd60b85dc12a55a6" }
     ] },
     { "name": "auth-request-reset-code", "classification": "stub", "deploy": false },
     { "name": "auth-verify-reset-code", "classification": "stub", "deploy": false },

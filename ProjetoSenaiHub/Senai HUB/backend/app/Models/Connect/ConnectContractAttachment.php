@@ -10,10 +10,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'connect_contract_id',
     'uploaded_by_user_id',
+    'arquivo_id',
     'original_name',
     'mime_type',
     'size_bytes',
     'disk_path',
+    'url',
+    'public_id',
     'is_generated',
 ])]
 class ConnectContractAttachment extends Model

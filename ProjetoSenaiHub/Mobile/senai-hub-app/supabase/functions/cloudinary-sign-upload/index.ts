@@ -10,7 +10,17 @@ import {
 type JsonRecord = Record<string, unknown>;
 // O projeto possui identificadores UUID legados sem os bits RFC de versao/variante.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ALLOWED_FIELDS = new Set(['purpose', 'targetId', 'resourceType', 'mimeType', 'bytes']);
+const USER_ALLOWED_FIELDS = new Set(['purpose', 'targetId', 'resourceType', 'mimeType', 'bytes']);
+const HUB_ALLOWED_FIELDS = new Set([
+  'purpose',
+  'targetId',
+  'resourceType',
+  'mimeType',
+  'bytes',
+  'callerId',
+  'callerRole',
+  'callerStatus',
+]);
 
 function getAllowedOrigins() {
   return new Set(
@@ -30,7 +40,8 @@ function responseHeaders(req: Request) {
   const origin = req.headers.get('origin');
   const headers: Record<string, string> = {
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Headers':
+      'authorization, x-client-info, apikey, content-type, x-hub-upload-token',
     'Access-Control-Max-Age': '86400',
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json',
@@ -46,6 +57,12 @@ function json(req: Request, status: number, body: JsonRecord) {
 
 function bearerToken(req: Request) {
   return req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() ?? null;
+}
+
+function isHubServiceCall(req: Request) {
+  const expected = Deno.env.get('HUB_UPLOAD_SERVICE_TOKEN')?.trim();
+  const provided = req.headers.get('x-hub-upload-token')?.trim();
+  return Boolean(expected && provided && expected === provided);
 }
 
 async function readBody(req: Request): Promise<JsonRecord | null> {
@@ -85,46 +102,80 @@ serve(async (req) => {
     return json(req, 500, { error: 'Servico indisponivel.', code: 'server_misconfigured' });
   }
 
+  const hubService = isHubServiceCall(req);
   const token = bearerToken(req);
-  if (!token) return json(req, 401, { error: 'Usuario nao autenticado.', code: 'missing_token' });
+  if (!hubService && !token) {
+    return json(req, 401, { error: 'Usuario nao autenticado.', code: 'missing_token' });
+  }
 
   const body = await readBody(req);
-  if (!body || !Object.keys(body).every((field) => ALLOWED_FIELDS.has(field))) {
+  const allowedFields = hubService ? HUB_ALLOWED_FIELDS : USER_ALLOWED_FIELDS;
+  if (!body || !Object.keys(body).every((field) => allowedFields.has(field))) {
     return json(req, 400, { error: 'Solicitacao invalida.', code: 'invalid_request' });
   }
+
   const purpose = parseUploadPurpose(body.purpose);
-  const targetId = typeof body.targetId === 'string' && UUID_PATTERN.test(body.targetId)
-    ? body.targetId
-    : null;
+  const targetId =
+    typeof body.targetId === 'string' && UUID_PATTERN.test(body.targetId) ? body.targetId : null;
   if (!purpose || !targetId) {
+    return json(req, 400, { error: 'Solicitacao invalida.', code: 'invalid_request' });
+  }
+
+  const resourceType =
+    body.resourceType === 'raw' || body.resourceType === 'image' ? body.resourceType : null;
+  if (!resourceType) {
+    return json(req, 400, { error: 'Solicitacao invalida.', code: 'invalid_request' });
+  }
+  // Mobile clients remain image-only; Hub Laravel may sign raw (PDF) via service token.
+  if (!hubService && resourceType !== 'image') {
     return json(req, 400, { error: 'Solicitacao invalida.', code: 'invalid_request' });
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const { data: callerData, error: callerError } = await supabase.auth.getUser(token);
-  if (callerError || !callerData.user) {
-    return json(req, 401, { error: 'Sessao invalida.', code: 'invalid_session' });
-  }
 
-  const { data: profile, error: profileError } = await supabase
-    .schema('hub')
-    .from('usuarios')
-    .select('tipo_usuario,status')
-    .eq('id', callerData.user.id)
-    .maybeSingle();
-  if (profileError || !profile) {
-    return json(req, 403, { error: 'Perfil sem permissao.', code: 'profile_not_allowed' });
+  let callerId: string;
+  let callerRole: unknown;
+  let callerStatus: unknown;
+
+  if (hubService) {
+    const serviceCallerId =
+      typeof body.callerId === 'string' && UUID_PATTERN.test(body.callerId) ? body.callerId : null;
+    if (!serviceCallerId) {
+      return json(req, 400, { error: 'Solicitacao invalida.', code: 'invalid_request' });
+    }
+    callerId = serviceCallerId;
+    callerRole = body.callerRole ?? 'admin';
+    callerStatus = body.callerStatus ?? 'ativo';
+  } else {
+    const { data: callerData, error: callerError } = await supabase.auth.getUser(token!);
+    if (callerError || !callerData.user) {
+      return json(req, 401, { error: 'Sessao invalida.', code: 'invalid_session' });
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .schema('hub')
+      .from('usuarios')
+      .select('tipo_usuario,status')
+      .eq('id', callerData.user.id)
+      .maybeSingle();
+    if (profileError || !profile) {
+      return json(req, 403, { error: 'Perfil sem permissao.', code: 'profile_not_allowed' });
+    }
+
+    callerId = callerData.user.id;
+    callerRole = profile.tipo_usuario;
+    callerStatus = profile.status;
   }
 
   const decision = authorizeUpload({
-    callerId: callerData.user.id,
-    callerRole: profile.tipo_usuario,
-    callerStatus: profile.status,
+    callerId,
+    callerRole,
+    callerStatus,
     purpose,
     targetId,
-    resourceType: body.resourceType,
+    resourceType,
     mimeType: body.mimeType,
     bytes: body.bytes,
   });
@@ -134,12 +185,13 @@ serve(async (req) => {
 
   const timestamp = Math.floor(Date.now() / 1000);
   const uploadParams = buildSignedUploadParams({
-    callerId: callerData.user.id,
+    callerId,
     purpose,
     targetId,
     timestamp,
     nonce: crypto.randomUUID(),
     uploadPreset,
+    resourceType,
   });
   const signature = await sha256Hex(`${serializeSignatureParams(uploadParams)}${apiSecret}`);
 
@@ -147,8 +199,8 @@ serve(async (req) => {
     apiKey,
     cloudName,
     expiresAt: timestamp + 300,
-    ownerId: callerData.user.id,
-    resourceType: 'image',
+    ownerId: callerId,
+    resourceType,
     signature,
     uploadParams,
   });

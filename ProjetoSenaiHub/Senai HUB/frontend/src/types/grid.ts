@@ -24,10 +24,12 @@ export interface GridKpiTrend {
 export interface GridTicketAttachment {
   id: number
   grid_ticket_id: number
+  arquivo_id?: string | null
   original_name: string
   mime_type: string
   size_bytes: number
   url: string
+  public_id?: string | null
   is_image: boolean
   uploaded_by_user_id?: number | null
   created_at?: string

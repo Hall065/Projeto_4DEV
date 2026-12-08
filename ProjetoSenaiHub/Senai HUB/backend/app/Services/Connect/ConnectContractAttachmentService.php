@@ -5,14 +5,17 @@ namespace App\Services\Connect;
 use App\Models\Connect\ConnectContract;
 use App\Models\Connect\ConnectContractAttachment;
 use App\Models\User;
+use App\Services\Media\HubMediaUploadService;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ConnectContractAttachmentService
 {
     public const MAX_ATTACHMENTS = 5;
+
+    public function __construct(
+        private readonly HubMediaUploadService $media,
+    ) {}
 
     public function store(ConnectContract $contract, UploadedFile $file, ?User $user = null, bool $isGenerated = false): ConnectContractAttachment
     {
@@ -22,16 +25,29 @@ class ConnectContractAttachmentService
             ]);
         }
 
-        $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
-        $filename = Str::uuid()->toString().'.'.$extension;
-        $path = $file->storeAs('contracts/'.$contract->id, $filename, 'public');
+        try {
+            $uploaded = $this->media->uploadFile(
+                $file,
+                HubMediaUploadService::PURPOSE_CONTRATO,
+                'contrato',
+                $contract->id,
+                $user,
+            );
+        } catch (\Throwable $exception) {
+            throw ValidationException::withMessages([
+                'file' => $exception->getMessage(),
+            ]);
+        }
 
         return $contract->attachments()->create([
             'uploaded_by_user_id' => $user?->id,
-            'original_name' => $file->getClientOriginalName(),
-            'mime_type' => $file->getMimeType() ?? 'application/octet-stream',
-            'size_bytes' => $file->getSize() ?: 0,
-            'disk_path' => $path,
+            'arquivo_id' => $uploaded['arquivo_id'],
+            'original_name' => $uploaded['original_name'],
+            'mime_type' => $uploaded['mime_type'],
+            'size_bytes' => $uploaded['tamanho_bytes'],
+            'disk_path' => '',
+            'url' => $uploaded['url_segura'],
+            'public_id' => $uploaded['public_id'],
             'is_generated' => $isGenerated,
         ]);
     }
@@ -50,26 +66,40 @@ class ConnectContractAttachmentService
             ]);
         }
 
-        $extension = pathinfo($originalName, PATHINFO_EXTENSION) ?: 'bin';
-        $filename = Str::uuid()->toString().'.'.$extension;
-        $path = 'contracts/'.$contract->id.'/'.$filename;
-
-        Storage::disk('public')->put($path, $contents);
+        try {
+            $uploaded = $this->media->uploadContents(
+                $contents,
+                $originalName,
+                $mimeType,
+                strlen($contents),
+                HubMediaUploadService::PURPOSE_CONTRATO,
+                'contrato',
+                $contract->id,
+                $user,
+            );
+        } catch (\Throwable $exception) {
+            throw ValidationException::withMessages([
+                'file' => $exception->getMessage(),
+            ]);
+        }
 
         return $contract->attachments()->create([
             'uploaded_by_user_id' => $user?->id,
-            'original_name' => $originalName,
-            'mime_type' => $mimeType,
-            'size_bytes' => strlen($contents),
-            'disk_path' => $path,
+            'arquivo_id' => $uploaded['arquivo_id'],
+            'original_name' => $uploaded['original_name'],
+            'mime_type' => $uploaded['mime_type'],
+            'size_bytes' => $uploaded['tamanho_bytes'],
+            'disk_path' => '',
+            'url' => $uploaded['url_segura'],
+            'public_id' => $uploaded['public_id'],
             'is_generated' => $isGenerated,
         ]);
     }
 
     public function delete(ConnectContractAttachment $attachment): void
     {
-        if ($attachment->disk_path !== '') {
-            Storage::disk('public')->delete($attachment->disk_path);
+        if (filled($attachment->arquivo_id)) {
+            $this->media->deleteArquivo((string) $attachment->arquivo_id);
         }
 
         $attachment->delete();
@@ -82,7 +112,15 @@ class ConnectContractAttachmentService
 
     public function publicUrl(ConnectContractAttachment $attachment): string
     {
-        return Storage::disk('public')->url($attachment->disk_path);
+        if (filled($attachment->url)) {
+            return (string) $attachment->url;
+        }
+
+        if (filled($attachment->disk_path)) {
+            return \Illuminate\Support\Facades\Storage::disk('public')->url($attachment->disk_path);
+        }
+
+        return '';
     }
 
     public function canDelete(?User $user, ConnectContractAttachment $attachment): bool

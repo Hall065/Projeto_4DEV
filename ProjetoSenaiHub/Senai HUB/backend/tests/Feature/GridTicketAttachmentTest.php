@@ -4,20 +4,43 @@ namespace Tests\Feature;
 
 use App\Models\Grid\GridTicket;
 use App\Models\User;
+use App\Services\Media\HubMediaUploadService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use Mockery;
 use Tests\TestCase;
 
 class GridTicketAttachmentTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->mock(HubMediaUploadService::class, function ($mock): void {
+            $mock->shouldReceive('uploadFile')->andReturnUsing(function (UploadedFile $file) {
+                return [
+                    'arquivo_id' => '11111111-1111-1111-1111-111111111111',
+                    'url_segura' => 'https://res.cloudinary.com/db9yjt5er/image/upload/v1/senai-hub/demo/'.$file->getClientOriginalName(),
+                    'public_id' => 'senai-hub/demo/'.$file->getClientOriginalName(),
+                    'tamanho_bytes' => (int) ($file->getSize() ?: 100),
+                    'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
+                    'original_name' => $file->getClientOriginalName(),
+                    'delete_token' => null,
+                    'cloud_name' => 'db9yjt5er',
+                    'owner_id' => '00000000-0000-0000-0000-000000000001',
+                    'relacionamento_id' => '22222222-2222-2222-2222-222222222222',
+                ];
+            });
+            $mock->shouldReceive('deleteArquivo')->andReturnNull();
+        });
+    }
+
     public function test_ticket_attachment_can_be_uploaded_and_listed(): void
     {
         $this->seed();
-        Storage::fake('public');
 
         $manager = User::query()->where('email', 'joao.chefe@grid.senai.local')->firstOrFail();
         Sanctum::actingAs($manager);
@@ -31,7 +54,10 @@ class GridTicketAttachmentTest extends TestCase
         $response->assertCreated()
             ->assertJsonPath('data.original_name', 'problema.jpg')
             ->assertJsonPath('data.is_image', true)
-            ->assertJsonStructure(['data' => ['id', 'url', 'is_image']]);
+            ->assertJsonPath('data.arquivo_id', '11111111-1111-1111-1111-111111111111')
+            ->assertJsonStructure(['data' => ['id', 'url', 'is_image', 'arquivo_id']]);
+
+        $this->assertStringContainsString('res.cloudinary.com', (string) $response->json('data.url'));
 
         $show = $this->getJson("/api/grid/tickets/{$ticket->id}");
 
@@ -42,7 +68,6 @@ class GridTicketAttachmentTest extends TestCase
     public function test_uploader_can_delete_own_attachment(): void
     {
         $this->seed();
-        Storage::fake('public');
 
         $secretaria = User::query()->where('email', 'sandra.secretaria@grid.senai.local')->firstOrFail();
         Sanctum::actingAs($secretaria);
@@ -67,5 +92,11 @@ class GridTicketAttachmentTest extends TestCase
         $this->getJson("/api/grid/tickets/{$ticketId}")
             ->assertOk()
             ->assertJsonCount(0, 'data.attachments');
+    }
+
+    protected function tearDown(): void
+    {
+        Mockery::close();
+        parent::tearDown();
     }
 }

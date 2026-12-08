@@ -3,7 +3,10 @@
 namespace App\Services\Grid;
 
 use App\Models\Grid\GridInventoryItem;
+use App\Models\User;
+use App\Services\Media\HubMediaUploadService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -11,6 +14,10 @@ use Illuminate\Support\Str;
 class InventoryImageResolver
 {
     private const API = 'https://commons.wikimedia.org/w/api.php';
+
+    public function __construct(
+        private readonly HubMediaUploadService $media,
+    ) {}
 
     /**
      * Resolve URL pública (Wikimedia Commons) para o item.
@@ -54,22 +61,36 @@ class InventoryImageResolver
     /**
      * Fallback imediato (sem HTTP) — usado na listagem e ao cadastrar.
      */
-    public function storeUpload(GridInventoryItem $item, UploadedFile $file): string
+    public function storeUpload(GridInventoryItem $item, UploadedFile $file, ?User $user = null): string
     {
         $this->deleteStoredUpload($item);
 
-        $path = $file->store('inventory/'.$item->id, 'public');
-        $url = Storage::disk('public')->url($path);
+        $actor = $user ?? (Auth::user() instanceof User ? Auth::user() : null);
+        $uploaded = $this->media->uploadFile(
+            $file,
+            HubMediaUploadService::PURPOSE_CHAMADO,
+            'inventario',
+            $item->id,
+            $actor,
+        );
 
-        $item->update(['image_url' => $url]);
+        $item->update([
+            'image_url' => $uploaded['url_segura'],
+            'foto_arquivo_id' => $uploaded['arquivo_id'],
+            'image_public_id' => $uploaded['public_id'],
+        ]);
 
-        return $url;
+        return $uploaded['url_segura'];
     }
 
     public function isStoredUpload(?string $url): bool
     {
         if (! filled($url)) {
             return false;
+        }
+
+        if (str_contains($url, 'res.cloudinary.com/')) {
+            return true;
         }
 
         $publicBase = rtrim(Storage::disk('public')->url(''), '/').'/';
@@ -85,16 +106,27 @@ class InventoryImageResolver
 
     public function deleteStoredUpload(GridInventoryItem $item): void
     {
+        if (filled($item->foto_arquivo_id)) {
+            $this->media->deleteArquivo((string) $item->foto_arquivo_id);
+            $item->forceFill([
+                'foto_arquivo_id' => null,
+                'image_public_id' => null,
+            ]);
+        }
+
         $imageUrl = $item->image_url;
 
-        if (! $this->isStoredUpload($imageUrl)) {
+        if (! filled($imageUrl) || str_contains((string) $imageUrl, 'res.cloudinary.com/')) {
             return;
         }
 
         $publicBase = rtrim(Storage::disk('public')->url(''), '/').'/';
-        $relativePath = ltrim(substr($imageUrl, strlen($publicBase)), '/');
+        if (! str_starts_with($imageUrl, $publicBase)) {
+            return;
+        }
 
-        if ($relativePath !== '') {
+        $relativePath = ltrim(substr($imageUrl, strlen($publicBase)), '/');
+        if ($relativePath !== '' && str_starts_with($relativePath, 'inventory/')) {
             Storage::disk('public')->delete($relativePath);
         }
     }

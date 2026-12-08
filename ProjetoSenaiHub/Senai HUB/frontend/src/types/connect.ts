@@ -217,10 +217,12 @@ export interface ConnectAlert {
 export interface ConnectContractAttachment {
   id: number
   connect_contract_id: number
+  arquivo_id?: string | null
   original_name: string
   mime_type: string
   size_bytes: number
   url: string
+  public_id?: string | null
   is_image: boolean
   is_generated?: boolean
   uploaded_by_user_id?: number | null

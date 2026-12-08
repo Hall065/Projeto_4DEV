@@ -45,6 +45,11 @@ export function parseUploadPurpose(value: unknown): UploadPurpose | null {
     : null;
 }
 
+export const ALLOWED_RAW_MIME_TYPES = [
+  'application/pdf',
+  'image/gif',
+] as const;
+
 export type UploadAuthorizationInput = {
   callerId: string;
   callerRole: unknown;
@@ -71,9 +76,17 @@ export function authorizeUpload(input: UploadAuthorizationInput): UploadAuthoriz
   const role = normalize(input.callerRole);
   const mimeType = String(input.mimeType ?? '').trim().toLowerCase();
   const bytes = Number(input.bytes);
+  const resourceType = input.resourceType === 'raw' ? 'raw' : input.resourceType === 'image' ? 'image' : null;
+  const mimeOk =
+    resourceType === 'image'
+      ? ALLOWED_IMAGE_MIME_TYPES.includes(mimeType as (typeof ALLOWED_IMAGE_MIME_TYPES)[number])
+      : resourceType === 'raw'
+        ? ALLOWED_RAW_MIME_TYPES.includes(mimeType as (typeof ALLOWED_RAW_MIME_TYPES)[number]) ||
+          mimeType.startsWith('application/')
+        : false;
   if (
-    input.resourceType !== 'image' ||
-    !ALLOWED_IMAGE_MIME_TYPES.includes(mimeType as (typeof ALLOWED_IMAGE_MIME_TYPES)[number]) ||
+    !resourceType ||
+    !mimeOk ||
     !Number.isSafeInteger(bytes) ||
     bytes <= 0 ||
     bytes > MAX_UPLOAD_BYTES
@@ -106,9 +119,9 @@ export function buildSignedUploadParams(input: {
   timestamp: number;
   nonce: string;
   uploadPreset: string;
+  resourceType?: 'image' | 'raw';
 }) {
-  return {
-    allowed_formats: ALLOWED_IMAGE_FORMATS.join(','),
+  const params: Record<string, string> = {
     context: `owner_id=${input.callerId}|purpose=${input.purpose}|target_id=${input.targetId}`,
     overwrite: 'false',
     public_id: `senai-hub/${input.callerId}/${input.purpose}/${input.nonce}`,
@@ -116,6 +129,10 @@ export function buildSignedUploadParams(input: {
     timestamp: String(input.timestamp),
     upload_preset: input.uploadPreset,
   };
+  if ((input.resourceType ?? 'image') === 'image') {
+    params.allowed_formats = ALLOWED_IMAGE_FORMATS.join(',');
+  }
+  return params;
 }
 
 export function serializeSignatureParams(params: Record<string, string>) {

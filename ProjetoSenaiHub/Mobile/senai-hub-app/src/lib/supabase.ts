@@ -9,7 +9,7 @@ import {
 
 if (!isSupabaseConfigured) {
   console.warn(
-    '[Supabase] EXPO_PUBLIC_SUPABASE_URL ou EXPO_PUBLIC_SUPABASE_ANON_KEY ausentes. Verifique o .env e reinicie com: npx expo start -c'
+    '[Supabase] EXPO_PUBLIC_SUPABASE_URL ou EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY (ou ANON_KEY) ausentes. Verifique o .env e reinicie com: npx expo start -c'
   );
 }
 

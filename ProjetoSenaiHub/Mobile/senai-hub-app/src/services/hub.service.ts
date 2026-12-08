@@ -136,22 +136,16 @@ export async function updateUserProfile(
 }
 
 export async function updateUserPhoto(userId: string, arquivoId: string, fotoUrl?: string | null) {
-  const payloads: Record<string, string>[] = fotoUrl
-    ? [{ foto_arquivo_id: arquivoId, foto_url: fotoUrl }, { foto_arquivo_id: arquivoId }, { foto_url: fotoUrl }]
-    : [{ foto_arquivo_id: arquivoId }];
-  let lastError: unknown = null;
-  for (const targetSchema of ['hub', 'public']) {
-    for (const payload of payloads) {
-      const { error } = await supabase
-        .schema(targetSchema)
-        .from('usuarios')
-        .update(payload as never)
-        .eq('id', userId);
-      if (!error) return;
-      lastError = error;
-    }
-  }
-  throw lastError;
+  // Contrato unico com o Hub web: foto_arquivo_id + foto_url (Cloudinary).
+  const payload = fotoUrl
+    ? { foto_arquivo_id: arquivoId, foto_url: fotoUrl }
+    : { foto_arquivo_id: arquivoId };
+  const { error } = await supabase
+    .schema('hub')
+    .from('usuarios')
+    .update(payload as never)
+    .eq('id', userId);
+  if (error) throw error;
 }
 
 export async function fetchUserApplications(userId: string): Promise<UsuarioAplicacao[]> {

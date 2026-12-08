@@ -5,15 +5,25 @@ function trimEnv(value: string | undefined): string {
 }
 
 const extra = Constants.expoConfig?.extra as
-  | { supabaseUrl?: string; supabaseAnonKey?: string }
+  | { supabaseUrl?: string; supabaseAnonKey?: string; supabasePublishableKey?: string }
   | undefined;
 
 export const supabaseUrl = trimEnv(
   extra?.supabaseUrl ?? process.env.EXPO_PUBLIC_SUPABASE_URL
 ).replace(/\/rest\/v1\/?$/, '').replace(/\/+$/, '');
 
+/**
+ * Apenas chave publica do cliente (Publishable ou legacy anon).
+ * Nunca use service_role / senha Postgres no app Mobile.
+ *
+ * Preferencia: EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+ * Compat: EXPO_PUBLIC_SUPABASE_ANON_KEY
+ */
 export const supabaseAnonKey = trimEnv(
-  extra?.supabaseAnonKey ?? process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY
+  extra?.supabasePublishableKey ??
+    extra?.supabaseAnonKey ??
+    process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY
 );
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
