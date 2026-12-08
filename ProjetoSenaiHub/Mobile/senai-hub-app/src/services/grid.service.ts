@@ -530,28 +530,17 @@ async function attachChamadoImage(
     { tipo: 'chamado', id: chamadoId }
   );
 
-  const payloads = [
-    {
-      chamado_id: chamadoId,
-      arquivo_id: result.arquivoId,
-      tipo,
-      url: result.cloudinary.secure_url,
-    },
-    {
-      chamado_id: chamadoId,
-      arquivo_id: result.arquivoId,
-      tipo,
-    },
-  ];
+  const { error } = await supabase.schema(schema).from('anexos_chamado').insert({
+    chamado_id: chamadoId,
+    arquivo_id: result.arquivoId,
+    tipo,
+    url: result.cloudinary.secure_url,
+  } as never);
 
-  let lastError: unknown = null;
-  for (const payload of payloads) {
-    const { error } = await supabase.schema(schema).from('anexos_chamado').insert(payload as never);
-    if (!error) return;
-    lastError = error;
+  if (error) {
+    await uploadService.removeSavedUpload(result);
+    throw new Error(getSupabaseErrorMessage(error, 'anexos_chamado'));
   }
-  await uploadService.removeSavedUpload(result);
-  throw new Error(getSupabaseErrorMessage(lastError, 'anexos_chamado'));
 }
 
 function onlyMaintenanceUsers(usuarios: HubUsuario[]) {

@@ -42,18 +42,15 @@ export const uploadService = {
     relacionamento: UploadRelationship
   ): Promise<SavedUpload> {
     const cloudinary = await uploadToCloudinary(uri, tipo, relacionamento.id);
-    const metadata = {
+    const payload: ArquivoMetadata = {
       url_segura: cloudinary.secure_url,
       public_id: cloudinary.public_id,
       tipo_arquivo: tipo,
       tamanho_bytes: cloudinary.bytes,
       enviado_por: cloudinary.owner_id,
-      relacionamento_tipo: relacionamento.tipo,
+      relacionamento_tipo: relacionamento.tipo ?? 'registro',
       relacionamento_id: relacionamento.id,
-    } satisfies ArquivoMetadata;
-    const payload = Object.fromEntries(
-      Object.entries(metadata).filter(([, value]) => value !== undefined)
-    );
+    };
 
     const { data, error } = await supabase
       .schema('hub')

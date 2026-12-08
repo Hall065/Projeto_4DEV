@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    /*
+    | Cloudinary — mesmo cloud/preset do Mobile (Edge cloudinary-sign-upload).
+    | Sem esses valores o Hub recusa upload canônico (não grava em disco local
+    | quando HUB_MEDIA_DRIVER=cloudinary).
+    */
+    'cloudinary' => [
+        'cloud_name' => env('CLOUDINARY_CLOUD_NAME'),
+        'api_key' => env('CLOUDINARY_API_KEY'),
+        'api_secret' => env('CLOUDINARY_API_SECRET'),
+        'upload_preset' => env('CLOUDINARY_SIGNED_UPLOAD_PRESET', 'senai_hub_signed'),
+        'folder' => env('CLOUDINARY_FOLDER', 'senai-hub'),
+    ],
+
 ];

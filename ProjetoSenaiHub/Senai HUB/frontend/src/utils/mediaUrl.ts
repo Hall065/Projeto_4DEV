@@ -17,13 +17,24 @@ function storagePathname(url: string): string | null {
   return null
 }
 
-/** URLs públicas de mídia (storage Laravel) — alinha host com VITE_API_URL e mantém previews locais. */
+/** URLs de mídia: Cloudinary/HTTPS passam direto; storage Laravel alinha com VITE_API_URL. */
 export function resolveMediaUrl(url?: string | null): string | null {
   if (!url?.trim()) return null
 
   const trimmed = url.trim()
 
   if (trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
+    return trimmed
+  }
+
+  if (
+    trimmed.startsWith('https://res.cloudinary.com/') ||
+    trimmed.startsWith('http://res.cloudinary.com/')
+  ) {
+    return trimmed
+  }
+
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
     return trimmed
   }
 
@@ -34,10 +45,6 @@ export function resolveMediaUrl(url?: string | null): string | null {
 
   if (trimmed.startsWith('/')) {
     return `${API_BASE}${trimmed}`
-  }
-
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return trimmed
   }
 
   return `${API_BASE}/${trimmed}`

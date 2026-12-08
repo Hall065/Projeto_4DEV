@@ -3,6 +3,7 @@
 namespace App\Services\Grid;
 
 use App\Models\Grid\GridInventoryItem;
+use App\Services\Media\CloudinaryMediaService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -58,10 +59,39 @@ class InventoryImageResolver
     {
         $this->deleteStoredUpload($item);
 
+        $driver = (string) config('hub.media_driver', 'cloudinary');
+        if ($driver !== 'local') {
+            $media = app(CloudinaryMediaService::class);
+            $targetId = is_string($item->id) && Str::isUuid((string) $item->id)
+                ? (string) $item->id
+                : (string) Str::uuid();
+            $uploaded = $media->upload(
+                $file,
+                'chamado',
+                $targetId,
+                null,
+                $file->getClientOriginalName(),
+                $file->getMimeType(),
+                'inventario',
+            );
+
+            $item->update([
+                'image_url' => $uploaded['secure_url'],
+                'image_arquivo_id' => $uploaded['arquivo_id'],
+                'image_public_id' => $uploaded['public_id'],
+            ]);
+
+            return $uploaded['secure_url'];
+        }
+
         $path = $file->store('inventory/'.$item->id, 'public');
         $url = Storage::disk('public')->url($path);
 
-        $item->update(['image_url' => $url]);
+        $item->update([
+            'image_url' => $url,
+            'image_arquivo_id' => null,
+            'image_public_id' => null,
+        ]);
 
         return $url;
     }
@@ -70,6 +100,10 @@ class InventoryImageResolver
     {
         if (! filled($url)) {
             return false;
+        }
+
+        if (str_contains($url, 'res.cloudinary.com/')) {
+            return true;
         }
 
         $publicBase = rtrim(Storage::disk('public')->url(''), '/').'/';
@@ -85,9 +119,22 @@ class InventoryImageResolver
 
     public function deleteStoredUpload(GridInventoryItem $item): void
     {
+        if (filled($item->image_public_id)) {
+            app(CloudinaryMediaService::class)->deleteArquivo(
+                $item->image_arquivo_id,
+                $item->image_public_id,
+            );
+            $item->forceFill([
+                'image_arquivo_id' => null,
+                'image_public_id' => null,
+            ]);
+
+            return;
+        }
+
         $imageUrl = $item->image_url;
 
-        if (! $this->isStoredUpload($imageUrl)) {
+        if (! $this->isStoredUpload($imageUrl) || str_contains((string) $imageUrl, 'res.cloudinary.com/')) {
             return;
         }
 

@@ -15,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'size_bytes',
     'disk_path',
     'is_generated',
+    'arquivo_id',
+    'public_id',
+    'public_url',
 ])]
 class ConnectContractAttachment extends Model
 {

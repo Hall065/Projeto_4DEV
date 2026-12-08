@@ -342,8 +342,6 @@ async function attachAlunoPhoto(
 
     await updateWithFallback('alunos', alunoId, [
       { foto_arquivo_id: result.arquivoId, foto_url: result.cloudinary.secure_url },
-      { foto_arquivo_id: result.arquivoId },
-      { foto_url: result.cloudinary.secure_url },
     ]);
 
     const targetUsuarioId = usuarioId ?? (await getAlunoUsuarioId(alunoId));

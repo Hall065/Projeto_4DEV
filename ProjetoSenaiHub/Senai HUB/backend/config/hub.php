@@ -20,6 +20,13 @@ return [
     'frontend_url' => env('FRONTEND_URL', 'http://127.0.0.1:5173'),
 
     /*
+    | Driver de mídia compartilhado com o Mobile.
+    | cloudinary = upload assinado + hub.arquivos (produção / Supabase)
+    | local = Storage público (somente ensaio SQLite sem Cloudinary)
+    */
+    'media_driver' => env('HUB_MEDIA_DRIVER', 'cloudinary'),
+
+    /*
     | Posições no mapa 3D do campus: true = simulação (demo), false = ocultar aviso (futuro: coords reais).
     */
     'campus_map_simulation' => env('CAMPUS_MAP_SIMULATION', true),

@@ -14,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'mime_type',
     'size_bytes',
     'disk_path',
+    'arquivo_id',
+    'public_id',
+    'public_url',
 ])]
 class GridTicketAttachment extends Model
 {

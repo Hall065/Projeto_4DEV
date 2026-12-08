@@ -9,18 +9,15 @@ function nonEmptyString(value?: string | null) {
 async function fetchArquivoUrl(arquivoId?: string | null) {
   if (!arquivoId) return null;
 
-  for (const targetSchema of ['hub', 'public']) {
-    const { data, error } = await supabase
-      .schema(targetSchema)
-      .from('arquivos')
-      .select('url_segura')
-      .eq('id', arquivoId)
-      .maybeSingle();
+  const { data, error } = await supabase
+    .schema('hub')
+    .from('arquivos')
+    .select('url_segura')
+    .eq('id', arquivoId)
+    .maybeSingle();
 
-    if (!error) return (data as { url_segura?: string } | null)?.url_segura ?? null;
-  }
-
-  return null;
+  if (error) return null;
+  return (data as { url_segura?: string } | null)?.url_segura ?? null;
 }
 
 function isAlunoRole(tipo?: string | null) {
@@ -28,32 +25,22 @@ function isAlunoRole(tipo?: string | null) {
 }
 
 async function fetchAlunoProfilePhoto(usuarioId: string) {
-  const selects = ['foto_url,foto_arquivo_id', 'foto_arquivo_id', 'foto_url'];
+  const { data, error } = await supabase
+    .schema('connect')
+    .from('alunos')
+    .select('foto_url,foto_arquivo_id')
+    .eq('usuario_id', usuarioId)
+    .maybeSingle();
 
-  for (const select of selects) {
-    const { data, error } = await supabase
-      .schema('connect')
-      .from('alunos')
-      .select(select)
-      .eq('usuario_id', usuarioId)
-      .maybeSingle();
-
-    if (error || !data) continue;
-
-    const row = data as { foto_url?: string | null; foto_arquivo_id?: string | null };
-    const fotoArquivoId = nonEmptyString(row.foto_arquivo_id);
-    const fotoUrl = nonEmptyString(row.foto_url) ?? (await fetchArquivoUrl(fotoArquivoId));
-
-    return {
-      fotoArquivoId,
-      fotoUrl,
-    };
+  if (error || !data) {
+    return { fotoArquivoId: null, fotoUrl: null };
   }
 
-  return {
-    fotoArquivoId: null,
-    fotoUrl: null,
-  };
+  const row = data as { foto_url?: string | null; foto_arquivo_id?: string | null };
+  const fotoArquivoId = nonEmptyString(row.foto_arquivo_id);
+  const fotoUrl = nonEmptyString(row.foto_url) ?? (await fetchArquivoUrl(fotoArquivoId));
+
+  return { fotoArquivoId, fotoUrl };
 }
 
 export async function fetchUserProfile(email: string): Promise<HubUsuario | null> {
@@ -136,22 +123,16 @@ export async function updateUserProfile(
 }
 
 export async function updateUserPhoto(userId: string, arquivoId: string, fotoUrl?: string | null) {
-  const payloads: Record<string, string>[] = fotoUrl
-    ? [{ foto_arquivo_id: arquivoId, foto_url: fotoUrl }, { foto_arquivo_id: arquivoId }, { foto_url: fotoUrl }]
-    : [{ foto_arquivo_id: arquivoId }];
-  let lastError: unknown = null;
-  for (const targetSchema of ['hub', 'public']) {
-    for (const payload of payloads) {
-      const { error } = await supabase
-        .schema(targetSchema)
-        .from('usuarios')
-        .update(payload as never)
-        .eq('id', userId);
-      if (!error) return;
-      lastError = error;
-    }
-  }
-  throw lastError;
+  const payload: Record<string, string> = { foto_arquivo_id: arquivoId };
+  if (fotoUrl) payload.foto_url = fotoUrl;
+
+  const { error } = await supabase
+    .schema('hub')
+    .from('usuarios')
+    .update(payload as never)
+    .eq('id', userId);
+
+  if (error) throw error;
 }
 
 export async function fetchUserApplications(userId: string): Promise<UsuarioAplicacao[]> {

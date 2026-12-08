@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
     'category',
     'sku',
     'image_url',
+    'image_arquivo_id',
+    'image_public_id',
     'qty_available',
     'qty_reserved',
     'qty_min',
