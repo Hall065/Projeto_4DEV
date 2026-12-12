@@ -105,7 +105,7 @@ export function AppLoader({
 
   const shell = (
     <motion.div
-      className={`flex flex-col justify-between bg-hub-navy px-6 py-8 text-white sm:px-10 ${
+      className={`flex flex-col justify-between bg-[#0a0c10] px-6 py-8 text-white sm:px-10 ${
         overlay ? 'fixed inset-0 z-[100]' : 'absolute inset-0 z-10 min-h-[40vh]'
       } ${compact ? 'py-6' : ''}`}
       aria-busy="true"

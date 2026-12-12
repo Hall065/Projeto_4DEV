@@ -478,7 +478,7 @@ export function LocationPage() {
       )}
 
       {activeTab === 'alunos' && (
-        <div className="rounded-xl border border-hub-navy/20 bg-hub-navy/10 px-4 py-3 text-sm text-blue-800">
+        <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
           {t('connect.location.infoBanner')}
         </div>
       )}

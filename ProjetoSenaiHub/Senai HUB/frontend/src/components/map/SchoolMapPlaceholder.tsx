@@ -16,13 +16,13 @@ export function SchoolMapPlaceholder({ className = '' }: SchoolMapPlaceholderPro
   const { config, activeFloor, activeFloorId, setActiveFloorId } = useMapState()
 
   return (
-    <section className={`overflow-hidden rounded-xl border border-slate-200 bg-white ${className}`}>
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+    <section className={`overflow-hidden rounded-xl border border-hub-border bg-white ${className}`}>
+      <div className="flex items-center justify-between border-b border-hub-border px-4 py-3">
         <div className="flex items-center gap-2">
           <MapPin className="h-5 w-5 text-primary" />
           <div>
-            <h3 className="font-semibold text-slate-900">{config.name}</h3>
-            <p className="text-xs text-slate-500">{t('map.schoolPlaceholder.development')}</p>
+            <h3 className="font-semibold text-hub-navy">{config.name}</h3>
+            <p className="text-xs text-hub-text-muted">{t('map.schoolPlaceholder.development')}</p>
           </div>
         </div>
 
@@ -49,9 +49,9 @@ export function SchoolMapPlaceholder({ className = '' }: SchoolMapPlaceholderPro
           className="h-full w-full object-cover opacity-80"
         />
         <div className="absolute inset-0 flex items-center justify-center bg-slate-900/40">
-          <div className="rounded-lg bg-white/95 px-6 py-4 text-center shadow-lg">
-            <p className="text-sm font-medium text-slate-900">{t('map.schoolPlaceholder.title')}</p>
-            <p className="mt-1 text-xs text-slate-500">{t('map.schoolPlaceholder.subtitle')}</p>
+          <div className="rounded-lg border border-hub-border bg-hub-bg px-6 py-4 text-center shadow-lg">
+            <p className="text-sm font-medium text-hub-navy">{t('map.schoolPlaceholder.title')}</p>
+            <p className="mt-1 text-xs text-hub-text-muted">{t('map.schoolPlaceholder.subtitle')}</p>
             {activeFloor && (
               <p className="mt-2 text-xs text-primary">
                 {t('map.schoolPlaceholder.activeFloor', {

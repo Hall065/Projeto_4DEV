@@ -53,12 +53,12 @@ import type {
 
 function getTicketColumns(t: TFunction): KanbanColumnDef<GridTicketStatus>[] {
   return [
-    { id: 'aberto', label: t('grid.tickets.columns.open'), dot: 'bg-blue-500', headerBg: 'bg-blue-50' },
-    { id: 'pendente', label: t('grid.tickets.columns.pending'), dot: 'bg-slate-400', headerBg: 'bg-slate-50' },
-    { id: 'em_atendimento', label: t('grid.tickets.columns.inService'), dot: 'bg-amber-500', headerBg: 'bg-amber-50' },
-    { id: 'aguardando_aprovacao', label: t('grid.tickets.columns.awaitingApproval'), dot: 'bg-yellow-500', headerBg: 'bg-yellow-50' },
-    { id: 'avaliacao_pendente', label: t('grid.tickets.columns.awaitingEvaluation'), dot: 'bg-violet-500', headerBg: 'bg-violet-50' },
-    { id: 'concluido', label: t('grid.tickets.columns.finished'), dot: 'bg-emerald-500', headerBg: 'bg-emerald-50' },
+    { id: 'aberto', label: t('grid.tickets.columns.open'), dot: 'bg-blue-500', headerBg: 'bg-blue-100' },
+    { id: 'pendente', label: t('grid.tickets.columns.pending'), dot: 'bg-slate-500', headerBg: 'bg-slate-200' },
+    { id: 'em_atendimento', label: t('grid.tickets.columns.inService'), dot: 'bg-amber-500', headerBg: 'bg-amber-100' },
+    { id: 'aguardando_aprovacao', label: t('grid.tickets.columns.awaitingApproval'), dot: 'bg-yellow-500', headerBg: 'bg-yellow-100' },
+    { id: 'avaliacao_pendente', label: t('grid.tickets.columns.awaitingEvaluation'), dot: 'bg-violet-500', headerBg: 'bg-violet-100' },
+    { id: 'concluido', label: t('grid.tickets.columns.finished'), dot: 'bg-emerald-500', headerBg: 'bg-emerald-100' },
   ]
 }
 
@@ -388,7 +388,7 @@ export function GridTicketsPage() {
               <button
                 type="button"
                 className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  viewMode === 'board' ? 'bg-hub-navy text-white' : 'text-hub-text-muted hover:bg-white/60'
+                  viewMode === 'board' ? 'btn-solid-ink bg-hub-ink text-white' : 'text-hub-text-muted hover:bg-white/60'
                 }`}
                 onClick={() => setViewMode('board')}
               >
@@ -397,7 +397,7 @@ export function GridTicketsPage() {
               <button
                 type="button"
                 className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  viewMode === 'list' ? 'bg-hub-navy text-white' : 'text-hub-text-muted hover:bg-white/60'
+                  viewMode === 'list' ? 'btn-solid-ink bg-hub-ink text-white' : 'text-hub-text-muted hover:bg-white/60'
                 }`}
                 onClick={() => setViewMode('list')}
               >

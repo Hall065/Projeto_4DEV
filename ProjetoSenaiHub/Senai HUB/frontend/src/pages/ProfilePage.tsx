@@ -389,7 +389,7 @@ export function ProfilePage() {
 
                   className={`rounded-full px-3 py-1 text-xs font-semibold ${
 
-                    isAdmin ? 'bg-hub-navy text-white' : 'bg-hub-bg text-hub-navy'
+                    isAdmin ? 'btn-solid-ink bg-hub-ink text-white' : 'bg-hub-bg text-hub-navy'
 
                   }`}
 

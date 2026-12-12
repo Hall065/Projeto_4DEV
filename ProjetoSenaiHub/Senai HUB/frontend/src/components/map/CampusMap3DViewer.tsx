@@ -888,8 +888,8 @@ export function CampusMap3DViewer({
                       onClick={() => setBlockFloor(floorControlBlockId, level, { focus: true })}
                       className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                         selected
-                          ? 'bg-hub-navy text-white'
-                          : 'bg-white/80 text-hub-navy hover:border-hub-red/40 hover:bg-white'
+                          ? 'btn-solid-ink bg-hub-ink text-white'
+                          : 'btn-solid-light bg-white/80 text-hub-navy hover:border-hub-red/40 hover:bg-white'
                       }`}
                     >
                       {level === 0

@@ -136,7 +136,7 @@ export function CampusMapPeopleLegend({ compact = false }: { compact?: boolean }
       {roles.map((role) => (
         <span
           key={role}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-medium text-hub-navy shadow-sm"
+          className="btn-solid-light inline-flex items-center gap-1.5 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-medium text-slate-900 shadow-sm"
         >
           <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: CAMPUS_PERSON_ROLE_COLORS[role] }} />
           {t(`mapComponents.peoplePanel.roles.${role}`)}

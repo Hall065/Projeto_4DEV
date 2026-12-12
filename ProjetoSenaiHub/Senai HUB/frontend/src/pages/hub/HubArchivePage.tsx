@@ -208,7 +208,7 @@ export function HubArchivePage() {
                       setSafeStatus('')
                     }}
                     className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
-                      activeTab === tab ? 'bg-hub-navy text-white' : 'bg-hub-surface text-hub-text-muted hover:text-hub-navy'
+                      activeTab === tab ? 'btn-solid-ink bg-hub-ink text-white' : 'bg-hub-surface text-hub-text-muted hover:text-hub-navy'
                     }`}
                   >
                     {tabLabel(tab)}

@@ -277,10 +277,15 @@ function KanbanColumn<TCol extends string>({
         isOver ? 'ring-2 ring-hub-red/35 ring-offset-2 ring-offset-transparent' : ''
       }`}
     >
-      <div className={`flex items-center gap-2 rounded-t-2xl px-4 py-3 transition-colors duration-300 ${column.headerBg}`}>
-        <span className={`h-2.5 w-2.5 rounded-full ${column.dot}`} />
-        <h2 className="font-semibold text-hub-navy">{column.label}</h2>
-        <span className="glass-panel-solid ml-auto rounded-full px-2 py-0.5 text-xs font-bold text-hub-navy">{count}</span>
+      <div
+        className={`kanban-column-header flex items-center gap-2 rounded-t-2xl px-4 py-3 transition-colors duration-300 ${column.headerBg}`}
+      >
+        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${column.dot}`} />
+        {/* Texto sempre escuro: headers usam pastéis claros que não acompanham --hub-navy no tema escuro */}
+        <h2 className="font-semibold text-slate-900">{column.label}</h2>
+        <span className="ml-auto rounded-full bg-black/10 px-2 py-0.5 text-xs font-bold text-slate-900">
+          {count}
+        </span>
       </div>
       <div
         className={`flex min-h-[220px] flex-1 flex-col gap-3 p-3 transition-colors duration-300 ${

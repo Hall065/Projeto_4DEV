@@ -192,7 +192,8 @@
     "minimize": "Minimizar chat",
     "close": "Fechar chat",
     "open": "Abrir chat de suporte",
-    "autoReply": "Obrigado pela mensagem! Nossa equipe vai responder em breve. Em breve este chat contará com atendimento por IA.",
+    "autoReply": "Obrigado pela mensagem! Nossa equipe vai responder em breve.",
+    "error": "Não consegui responder agora. Tente de novo em instantes ou escreva para suporte@senaihub.local.",
     "emailFallback": "Ou envie um e-mail para"
   },
   "themesPage": {

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { AppBrandMark } from '../brand/AppBrandMark'
 
 export const PLATFORM_APP_CARD_CTA_CLASS =
-  'flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-hub-navy text-sm font-semibold tracking-wide text-white shadow-[0_8px_24px_rgba(10,12,16,0.18)] transition-[background,box-shadow,transform] duration-300 hover:bg-hub-red hover:shadow-[0_10px_28px_rgba(227,6,19,0.35)]'
+  'flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-hub-red text-sm font-semibold tracking-wide text-white shadow-[0_8px_24px_rgba(227,6,19,0.28)] transition-[background,box-shadow,transform] duration-300 hover:bg-hub-red-hover hover:shadow-[0_10px_28px_rgba(227,6,19,0.4)]'
 
 /** Covers are ~2.5–2.85:1 — frame near that width so object-cover crops less awkwardly. */
 const COVER_FRAME = 'aspect-[5/2]'
@@ -58,7 +58,7 @@ export function PlatformAppCard({
           className={`absolute inset-0 h-full w-full object-cover ${objectPos} transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]`}
         />
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/55 via-transparent to-white/10"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10 dark:from-black/45"
           aria-hidden
         />
         <div
@@ -69,7 +69,7 @@ export function PlatformAppCard({
 
       <div className="flex min-h-0 flex-1 flex-col px-6 pb-6 pt-5 sm:px-7 sm:pb-7 sm:pt-6">
         <div className="flex items-center gap-3">
-          <AppBrandMark slug={slug} name={name} size="md" tone="light" />
+          <AppBrandMark slug={slug} name={name} size="md" />
           {nameContent ?? <h2 className={titleClass}>{name}</h2>}
         </div>
 

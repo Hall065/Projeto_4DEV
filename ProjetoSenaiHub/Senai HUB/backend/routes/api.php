@@ -39,6 +39,7 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PublicConfigController;
 use App\Http\Controllers\Api\ReportPresetController;
 use App\Http\Controllers\Api\SpreadsheetController;
+use App\Http\Controllers\Api\SupportChatController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -55,6 +56,9 @@ Route::get('/health', [HealthController::class, 'index']);
 Route::get('/public-config', [PublicConfigController::class, 'index']);
 
 Route::post('/access-requests', [AccessRequestController::class, 'store'])->middleware('throttle:5,1');
+
+/** Chat de suporte (Groq) — público com throttle; sem acesso a dados/DB. */
+Route::post('/support/chat', [SupportChatController::class, 'store'])->middleware('throttle:20,1');
 
 Route::prefix('auth')->group(function (): void {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');

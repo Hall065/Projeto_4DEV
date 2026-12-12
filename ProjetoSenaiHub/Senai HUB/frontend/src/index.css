@@ -696,8 +696,14 @@ html.reduce-motion-pref .pulse-dot::after {
 /* Tom do wallpaper — tipografia e painéis legíveis em fundos escuros */
 html[data-wallpaper-tone="dark"] {
   color-scheme: dark;
+  --bg: #0a0c10;
+  --bg-elevated: #12151c;
+  --ink: #f1f5f9;
+  --ink-soft: #cbd5e1;
+  --muted: #cbd5e1;
+  --line: rgba(255, 255, 255, 0.14);
   --color-hub-text: #e2e8f0;
-  --color-hub-text-muted: #94a3b8;
+  --color-hub-text-muted: #cbd5e1;
   --color-hub-navy: #f1f5f9;
   --color-hub-bg: rgba(15, 23, 42, 0.55);
   --color-hub-border: rgba(255, 255, 255, 0.16);
@@ -744,7 +750,13 @@ html[data-wallpaper-tone="dark"] .glass-input {
 }
 
 html[data-wallpaper-tone="dark"] .glass-input::placeholder {
-  color: var(--color-hub-text-muted);
+  color: #94a3b8;
+  opacity: 1;
+}
+
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface ::placeholder {
+  color: #94a3b8;
+  opacity: 1;
 }
 
 html[data-wallpaper-tone="dark"] .glass-thead {
@@ -791,11 +803,17 @@ html[data-wallpaper-tone="dark"] .chart-stat-badge {
 
 html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/40,
 html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/50,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/55,
 html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/60,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/70,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/75,
 html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/80,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/85,
 html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/90,
-html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/95 {
-  background-color: rgba(10, 12, 16, 0.45) !important;
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/92,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/95,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white\/97 {
+  background-color: rgba(10, 12, 16, 0.55) !important;
 }
 
 html[data-wallpaper-tone="dark"] .app-wallpaper-surface .border-hub-border\/50.bg-white,
@@ -803,10 +821,113 @@ html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-white {
   background-color: rgba(10, 12, 16, 0.52) !important;
 }
 
+/* Gradientes claros em cards (Hub apps, listas) */
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .from-white,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .from-white\/40,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .from-white\/55,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .to-white\/10,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .to-hub-bg\/30 {
+  --tw-gradient-from: rgba(10, 12, 16, 0.72) !important;
+  --tw-gradient-to: rgba(15, 23, 42, 0.35) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+/**
+ * Badges/chips pastel (status, prioridade): manter fundo claro + texto escuro.
+ * Não usar color:inherit — no dark o pai herda tinta clara e some o rótulo.
+ */
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-emerald-50 {
+  color: #047857 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-amber-50,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-amber-50\/80 {
+  color: #b45309 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-red-50 {
+  color: #b91c1c !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-orange-50 {
+  color: #c2410c !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-yellow-50 {
+  color: #a16207 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-violet-50 {
+  color: #6d28d9 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-purple-50 {
+  color: #7e22ce !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-sky-50 {
+  color: #0369a1 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-blue-50 {
+  color: #1e40af !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-slate-100,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-gray-100 {
+  color: #334155 !important;
+}
+
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-emerald-700 {
+  color: #047857 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-emerald-800 {
+  color: #065f46 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-amber-700 {
+  color: #b45309 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-amber-800 {
+  color: #92400e !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-amber-950 {
+  color: #451a03 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-red-700 {
+  color: #b91c1c !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-orange-700,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-orange-800 {
+  color: #c2410c !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-yellow-800 {
+  color: #854d0e !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-violet-700,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-violet-800 {
+  color: #6d28d9 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-purple-700 {
+  color: #7e22ce !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-sky-700,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-sky-800 {
+  color: #0369a1 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-blue-700,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-blue-800 {
+  color: #1e40af !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-slate-700 {
+  color: #334155 !important;
+}
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .text-gray-600 {
+  color: #4b5563 !important;
+}
+
 html[data-wallpaper-tone="dark"] .app-wallpaper-surface .border-white\/40,
 html[data-wallpaper-tone="dark"] .app-wallpaper-surface .border-white\/50,
 html[data-wallpaper-tone="dark"] .app-wallpaper-surface .border-white\/60 {
   border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Botões/links: manter borda clara legível (o remap acima é para painéis) */
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a).border-white\/40,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a).border-white\/50,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a).border-white\/60,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a).border-white\/25 {
+  border-color: rgba(255, 255, 255, 0.42) !important;
 }
 
 html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-slate-50 {
@@ -822,6 +943,70 @@ html[data-wallpaper-tone="dark"] .app-wallpaper-surface .hover\:bg-white\/80:hov
 
 html[data-wallpaper-tone="dark"] .app-wallpaper-surface .hover\:bg-white:hover {
   background-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/**
+ * Contraste de botões/CTAs no wallpaper escuro
+ * Em dark, --color-hub-navy vira texto claro; fills `bg-hub-navy` + `text-white` somem.
+ * Também `bg-white` é remapeado para vidro escuro — CTAs claros precisam ficar brancos.
+ */
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-hub-navy.text-white,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .bg-hub-navy.text-white\/90,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a, [role="button"]).bg-hub-navy,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .btn-solid-ink {
+  background-color: #0a0c10 !important;
+  color: #ffffff !important;
+}
+
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .hover\:bg-hub-navy\/90:hover {
+  background-color: #16181d !important;
+  color: #ffffff !important;
+}
+
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a, [role="button"]).hover\:bg-hub-red:hover {
+  background-color: #e30613 !important;
+  color: #ffffff !important;
+}
+
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a, [role="button"]).bg-white,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a, [role="button"]).bg-white\/95,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a, [role="button"]).bg-white\/90,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a, [role="button"]).bg-white\/80,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a, [role="button"]).bg-white\/70,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .btn-solid-light {
+  background-color: #ffffff !important;
+  color: #0a0c10 !important;
+}
+
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a, [role="button"]).bg-white:hover,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a, [role="button"]).hover\:bg-white\/95:hover,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface :is(button, a, [role="button"]).hover\:bg-white:hover {
+  background-color: #f3f4f6 !important;
+  color: #0a0c10 !important;
+}
+
+html[data-wallpaper-tone="dark"] .focus\:bg-hub-navy:focus {
+  background-color: #0a0c10 !important;
+  color: #ffffff !important;
+}
+
+/**
+ * Kanban column headers use light pastel fills + dark labels.
+ * Keep them light in dark wallpaper tone so titles stay readable
+ * (global text-hub-navy flips to light and would vanish on pastels).
+ */
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .kanban-column-header {
+  color: #0f172a;
+}
+
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .kanban-column-header h2,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .kanban-column-header .text-slate-900 {
+  color: #0f172a !important;
+}
+
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .kanban-column-header.bg-slate-50,
+html[data-wallpaper-tone="dark"] .app-wallpaper-surface .kanban-column-header.bg-slate-200 {
+  background-color: rgb(226 232 240) !important;
 }
 
 html[data-wallpaper-tone="dark"] .scrollbar-app-main {
@@ -858,6 +1043,11 @@ html[data-wallpaper-tone="dark"] .scrollbar-minimal-x::-webkit-scrollbar-thumb {
 
 /* Login/cadastro mantêm formulário claro mesmo com tema escuro salvo */
 html[data-wallpaper-tone="dark"] .auth-shell {
+  --bg: #f6f7f9;
+  --ink: #0a0c10;
+  --ink-soft: #3a4050;
+  --muted: #6b7285;
+  --line: rgba(10, 12, 16, 0.1);
   --color-hub-text: #0a0c10;
   --color-hub-text-muted: #6b7285;
   --color-hub-navy: #0a0c10;

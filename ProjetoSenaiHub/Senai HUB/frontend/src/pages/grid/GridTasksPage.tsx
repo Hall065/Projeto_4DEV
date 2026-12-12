@@ -65,9 +65,9 @@ export function GridTasksPage() {
 
   const columnMeta = useMemo<KanbanColumnDef<GridTaskColumn>[]>(
     () => [
-      { id: 'a_fazer', label: t('grid.tasks.columns.todo'), dot: 'bg-hub-navy', headerBg: 'bg-hub-navy/10' },
-      { id: 'em_andamento', label: t('grid.tasks.columns.inProgress'), dot: 'bg-amber-500', headerBg: 'bg-amber-50' },
-      { id: 'concluidas', label: t('grid.tasks.columns.done'), dot: 'bg-emerald-500', headerBg: 'bg-emerald-50' },
+      { id: 'a_fazer', label: t('grid.tasks.columns.todo'), dot: 'bg-slate-700', headerBg: 'bg-slate-200' },
+      { id: 'em_andamento', label: t('grid.tasks.columns.inProgress'), dot: 'bg-amber-500', headerBg: 'bg-amber-100' },
+      { id: 'concluidas', label: t('grid.tasks.columns.done'), dot: 'bg-emerald-500', headerBg: 'bg-emerald-100' },
     ],
     [t],
   )

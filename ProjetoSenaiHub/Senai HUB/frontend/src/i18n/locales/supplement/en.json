@@ -192,7 +192,8 @@
     "minimize": "Minimize chat",
     "close": "Close chat",
     "open": "Open support chat",
-    "autoReply": "Thanks for your message! Our team will reply shortly. AI-powered support is coming soon.",
+    "autoReply": "Thanks for your message! Our team will reply shortly.",
+    "error": "I couldn't reply right now. Please try again shortly or email suporte@senaihub.local.",
     "emailFallback": "Or email us at"
   },
   "themesPage": {

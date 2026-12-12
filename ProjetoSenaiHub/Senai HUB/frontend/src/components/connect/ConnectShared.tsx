@@ -151,9 +151,9 @@ function accentStyles(accent: ConnectAccent) {
         wash: 'bg-gradient-to-r from-hub-red/[0.07] via-transparent to-transparent',
       }
     : {
-        stripe: 'bg-hub-navy',
+        stripe: 'bg-hub-ink',
         glow: 'bg-[radial-gradient(ellipse_110%_90%_at_0%_50%,rgba(2,26,58,0.14),transparent_58%)]',
-        wash: 'bg-gradient-to-r from-hub-navy/[0.08] via-transparent to-transparent',
+        wash: 'bg-gradient-to-r from-[rgba(10,12,16,0.08)] via-transparent to-transparent',
       }
 }
 

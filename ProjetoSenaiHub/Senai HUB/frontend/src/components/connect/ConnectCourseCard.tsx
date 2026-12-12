@@ -1,7 +1,8 @@
 import { Clock, Layers, Pencil, Trash2, Users } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConnectCourse } from '../../types/connect'
-import { courseStatusLabel, getCourseCoverImage } from '../../utils/courseThemes'
+import { courseStatusLabel, getCourseCoverImage, getDefaultCourseCoverImage } from '../../utils/courseThemes'
 import { ConnectRowActionsMenu } from './ConnectRowActionsMenu'
 import { viewRowAction } from './connectViewActions'
 
@@ -19,10 +20,15 @@ export function ConnectCourseCard({
   onDelete?: () => void
 }) {
   const { t } = useTranslation()
-  const cover = getCourseCoverImage(course)
+  const preferredCover = getCourseCoverImage(course)
+  const [cover, setCover] = useState(preferredCover)
   const workload = course.workload_hours ? `${course.workload_hours}h` : t('connectComponents.courseCard.workloadTbd')
   const area = course.area?.trim() || t('connectComponents.courseCard.defaultArea')
   const description = course.description?.trim() || t('connectComponents.courseCard.defaultDescription')
+
+  useEffect(() => {
+    setCover(preferredCover)
+  }, [preferredCover])
 
   return (
     <article className="group relative flex min-h-[400px] flex-col overflow-hidden rounded-[1.75rem] bg-[#0f1115] shadow-lg ring-1 ring-black/10 transition hover:shadow-xl sm:min-h-[420px]">
@@ -32,6 +38,11 @@ export function ConnectCourseCard({
         className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
         loading="lazy"
         decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => {
+          const fallback = getDefaultCourseCoverImage()
+          if (cover !== fallback) setCover(fallback)
+        }}
       />
       <div
         className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/55 to-[#0f1115]"
@@ -61,19 +72,19 @@ export function ConnectCourseCard({
         <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-white/80">{description}</p>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/35 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm">
             <Clock className="h-3.5 w-3.5 shrink-0 opacity-90" />
             {workload}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/35 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm">
             <Layers className="h-3.5 w-3.5 shrink-0 opacity-90" />
             {area}
           </span>
           <span
-            className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold backdrop-blur-sm ${
+            className={`inline-flex rounded-full border px-3 py-1.5 text-xs font-semibold backdrop-blur-sm ${
               course.status === 'active'
-                ? 'bg-emerald-500/25 text-emerald-100'
-                : 'bg-white/12 text-white/90'
+                ? 'border-emerald-300/35 bg-emerald-600/45 text-emerald-50'
+                : 'border-white/20 bg-black/35 text-white'
             }`}
           >
             {courseStatusLabel(course.status)}
@@ -84,7 +95,7 @@ export function ConnectCourseCard({
           <button
             type="button"
             onClick={onRoster}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-[#0f1115] transition hover:bg-white/95 active:scale-[0.99]"
+            className="btn-solid-light inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-[#0f1115] transition hover:bg-white/95 active:scale-[0.99]"
           >
             <Users className="h-4 w-4" />
             {t('connectComponents.courseCard.manageRoster')}
@@ -92,7 +103,7 @@ export function ConnectCourseCard({
           <button
             type="button"
             onClick={onEdit}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/15"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-white/40 bg-black/40 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-black/55"
           >
             <Pencil className="h-4 w-4" />
             {t('connectComponents.courseCard.editCourse')}

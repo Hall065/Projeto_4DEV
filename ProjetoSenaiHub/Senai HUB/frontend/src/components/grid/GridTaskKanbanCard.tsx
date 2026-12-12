@@ -6,9 +6,9 @@ import type { GridPriority, GridTaskCard, GridTaskColumn } from '../../types/gri
 import { UserAvatar } from '../ui/UserAvatar'
 
 const columnStatusClass: Record<GridTaskColumn, string> = {
-  a_fazer: 'border-hub-navy/25 bg-hub-navy/10 text-blue-700',
-  em_andamento: 'border-amber-200 bg-amber-50 text-amber-700',
-  concluidas: 'bg-emerald-500 text-white border-emerald-500',
+  a_fazer: 'border-slate-300 bg-slate-100 text-slate-800',
+  em_andamento: 'border-amber-200 bg-amber-50 text-amber-800',
+  concluidas: 'border-emerald-500 bg-emerald-500 text-white',
 }
 
 const TASK_COLUMN_KEYS: Record<GridTaskColumn, string> = {

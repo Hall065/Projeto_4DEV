@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { askSupportChat, type SupportChatHistoryItem } from '../services/supportChatService'
 
 export type SupportChatRole = 'agent' | 'user'
 
@@ -36,12 +37,25 @@ function createMessageId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 }
 
+function toApiHistory(messages: SupportChatMessage[]): SupportChatHistoryItem[] {
+  return messages
+    .filter((message) => message.text !== '__welcome__' && message.text !== '__error__')
+    .map((message) => ({
+      role: message.role === 'user' ? 'user' : 'assistant',
+      content: message.text,
+    }))
+    .slice(-8)
+}
+
 export function SupportChatProvider({ children }: { children: ReactNode }) {
   const [view, setView] = useState<SupportChatView>('closed')
   const [messages, setMessages] = useState<SupportChatMessage[]>([])
   const [isAgentTyping, setIsAgentTyping] = useState(false)
   const welcomeAddedRef = useRef(false)
-  const replyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const requestSeqRef = useRef(0)
+  const messagesRef = useRef<SupportChatMessage[]>([])
+
+  messagesRef.current = messages
 
   const open = useCallback(() => {
     setView('open')
@@ -61,10 +75,7 @@ export function SupportChatProvider({ children }: { children: ReactNode }) {
   const close = useCallback(() => {
     setView('closed')
     setIsAgentTyping(false)
-    if (replyTimeoutRef.current) {
-      clearTimeout(replyTimeoutRef.current)
-      replyTimeoutRef.current = null
-    }
+    requestSeqRef.current += 1
   }, [])
 
   const minimize = useCallback(() => {
@@ -79,32 +90,49 @@ export function SupportChatProvider({ children }: { children: ReactNode }) {
     const trimmed = text.trim()
     if (!trimmed) return
 
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: createMessageId(),
-        role: 'user',
-        text: trimmed,
-        createdAt: Date.now(),
-      },
-    ])
+    const history = toApiHistory(messagesRef.current)
+    const userMessage: SupportChatMessage = {
+      id: createMessageId(),
+      role: 'user',
+      text: trimmed,
+      createdAt: Date.now(),
+    }
 
+    setMessages((prev) => [...prev, userMessage])
     setIsAgentTyping(true)
-    if (replyTimeoutRef.current) clearTimeout(replyTimeoutRef.current)
 
-    replyTimeoutRef.current = setTimeout(() => {
-      setIsAgentTyping(false)
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: createMessageId(),
-          role: 'agent',
-          text: '__autoReply__',
-          createdAt: Date.now(),
-        },
-      ])
-      replyTimeoutRef.current = null
-    }, 1400)
+    const seq = ++requestSeqRef.current
+
+    void askSupportChat(trimmed, history)
+      .then((reply) => {
+        if (seq !== requestSeqRef.current) return
+        setMessages((current) => [
+          ...current,
+          {
+            id: createMessageId(),
+            role: 'agent',
+            text: reply,
+            createdAt: Date.now(),
+          },
+        ])
+      })
+      .catch(() => {
+        if (seq !== requestSeqRef.current) return
+        setMessages((current) => [
+          ...current,
+          {
+            id: createMessageId(),
+            role: 'agent',
+            text: '__error__',
+            createdAt: Date.now(),
+          },
+        ])
+      })
+      .finally(() => {
+        if (seq === requestSeqRef.current) {
+          setIsAgentTyping(false)
+        }
+      })
   }, [])
 
   const value = useMemo(

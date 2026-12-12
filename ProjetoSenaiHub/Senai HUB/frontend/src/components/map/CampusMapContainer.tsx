@@ -284,7 +284,7 @@ export function CampusMapContainer({
         <button
           type="button"
           onClick={() => setFullscreen(true)}
-          className="absolute bottom-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-lg bg-hub-navy px-3 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-hub-navy/90"
+          className="btn-solid-ink absolute bottom-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-lg bg-hub-ink px-3 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-hub-ink/90"
           title={t('mapComponents.container.maximizeTitle')}
         >
           <Maximize2 className="h-4 w-4" />
